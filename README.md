@@ -1,15 +1,18 @@
 # DFR Creator
 
-GTK4/Libadwaita-Tool, das Icons für die Touch Bar von MacBooks unter Linux erstellt ([tiny-dfr](https://github.com/WhatAmISupposedToPutHere/tiny-dfr)).
+**English** | [Deutsch](README.de.md)
 
-- **Bild → SVG**: PNG/JPG/… per potrace in ein weißes 24×24-SVG umwandeln
-- **Text/Glyph → SVG**: Buchstaben, Symbole und Nerd-Font-Glyphen (Suche oder Code)
-- Live-Vorschau in Touch-Bar-Größe
-- Ein Klick: installieren nach `/etc/tiny-dfr` (mit Backup) und tiny-dfr neu starten
-- Kopiert fertige `config.toml`-Zeilen in die Zwischenablage
-- Deutsch und Englisch, eingebaute Anleitung (F1)
+GTK4/Libadwaita tool that creates icons for the Touch Bar of MacBooks on Linux ([tiny-dfr](https://github.com/WhatAmISupposedToPutHere/tiny-dfr)).
 
-Getestet auf Fedora 45 (T2-Linux), MacBook Pro 13" 2020 (A2251).
+- **Image → SVG**: convert PNG/JPG/… into a white SVG via potrace
+- **Text/Glyph → SVG**: letters, symbols and Nerd Font glyphs (search or code)
+- Adjustable output size (24–128 px), default 24×24
+- Live preview at Touch Bar size
+- One click: install to `/etc/tiny-dfr` (with backup) and restart tiny-dfr
+- Copies ready-made `config.toml` lines to the clipboard
+- German and English UI, built-in help (F1)
+
+Tested on Fedora 45 (T2-Linux), MacBook Pro 13" 2020 (A2251).
 
 ## Installation
 
@@ -19,14 +22,18 @@ cd dfr-creator
 ./install.sh
 ```
 
-Das Skript installiert fehlende Pakete per dnf (`python3-gobject gtk4 libadwaita librsvg2-tools python3-pillow potrace tiny-dfr`), legt die App nach `~/.local` und einen kleinen Helper nach `/usr/local/libexec`, der per pkexec die Dateien in `/etc/tiny-dfr` schreibt.
+The script installs missing packages via dnf (`python3-gobject gtk4 libadwaita librsvg2-tools python3-pillow potrace tiny-dfr`), puts the app into `~/.local` and a small helper into `/usr/local/libexec` that writes files to `/etc/tiny-dfr` via pkexec.
 
-Entfernen: `./uninstall.sh`
+Uninstall: `./uninstall.sh`
 
-## Sicherheit
+## Security
 
-Der Helper nimmt nur Dateinamen der Form `[A-Za-z0-9_-]+.svg` und `config.toml` an, legt vor dem Überschreiben ein Backup in `/etc/tiny-dfr/backup` an und läuft nur nach Passwortabfrage.
+The helper only accepts file names of the form `[A-Za-z0-9_-]+.svg` and `config.toml`, creates a backup in `/etc/tiny-dfr/backup` before overwriting, and only runs after a password prompt.
 
-## Lizenz
+## Author
+
+mordu – [wiki.mordulab.bid](https://wiki.mordulab.bid)
+
+## License
 
 MIT
