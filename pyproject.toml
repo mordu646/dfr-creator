@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dfr-creator"
+version = "0.1.0"
+description = "Create touch bar icons for tiny-dfr from images, text and Nerd Font glyphs"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+dependencies = ["pillow"]
+
+[project.gui-scripts]
+dfr-creator = "dfr_studio.launcher:main"
+
+[tool.setuptools]
+packages = ["dfr_studio"]

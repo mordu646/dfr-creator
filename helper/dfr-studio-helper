@@ -1,0 +1,31 @@
+#!/usr/bin/bash
+# dfr-studio-helper install <staging_dir>
+set -euo pipefail
+
+DEST=/etc/tiny-dfr
+BACKUP=$DEST/backup
+[[ $EUID -eq 0 ]] || { echo "Muss als root laufen" >&2; exit 1; }
+[[ $# -eq 2 && $1 == install && -d $2 ]] || { echo "Usage: $0 install <dir>" >&2; exit 1; }
+SRC=$2
+TS=$(date +%Y%m%d-%H%M%S)
+
+mkdir -p "$DEST" "$BACKUP"
+
+backup() { [[ -e $DEST/$1 ]] && cp -a "$DEST/$1" "$BACKUP/$1.$TS" || true; }
+
+shopt -s nullglob
+for f in "$SRC"/*.svg; do
+    n=$(basename "$f")
+    [[ $n =~ ^[A-Za-z0-9_-]+\.svg$ ]] || { echo "Ungültiger Name: $n" >&2; exit 2; }
+    backup "$n"
+    install -m 0644 -o root -g root "$f" "$DEST/$n"
+    echo "installiert: $DEST/$n"
+done
+
+if [[ -f $SRC/config.toml ]]; then
+    backup config.toml
+    install -m 0644 -o root -g root "$SRC/config.toml" "$DEST/config.toml"
+    echo "installiert: $DEST/config.toml"
+fi
+
+systemctl restart tiny-dfr
