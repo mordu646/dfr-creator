@@ -20,6 +20,8 @@ Getestet auf Fedora 45 (T2-Linux), MacBook Pro 13" 2020 (A2251).
 |---|---|
 | ![Bild → SVG](docs/screenshots/png-to-svg.png) | ![Text/Glyph → SVG](docs/screenshots/font-to-svg.png) |
 
+![Layout-Editor](docs/screenshots/layout-editor.png)
+
 ## Installation
 
 ```bash
