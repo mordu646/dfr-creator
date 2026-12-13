@@ -31,6 +31,8 @@ CFG = Path.home() / ".config/dfr-creator/fonts.json"
 GLYPH_URL = "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/master/glyphnames.json"
 
 TINY_CFG = Path("/etc/tiny-dfr/config.toml")
+BACKUP_DIR = Path("/etc/tiny-dfr/backup")
+BACKUP_RE = re.compile(r"^((?:[A-Za-z0-9_-]+\.svg|config\.toml))\.(\d{8})-(\d{6})$")
 
 
 def check_config(path=TINY_CFG):
@@ -165,7 +167,8 @@ class Win(Adw.ApplicationWindow):
         self._pending = 0
         self.favs = load_favs()
 
-        for name, cb in (("fonts", self.on_fonts), ("about", self.on_about), ("glyphs", self.on_glyphs), ("help", self.on_help)):
+        for name, cb in (("fonts", self.on_fonts), ("about", self.on_about), ("glyphs", self.on_glyphs), ("help", self.on_help),
+                         ("backups", self.on_backups)):
             a = Gio.SimpleAction.new(name, None)
             a.connect("activate", cb)
             self.add_action(a)
@@ -184,6 +187,7 @@ class Win(Adw.ApplicationWindow):
         menu = Gio.Menu()
         menu.append(tr("Glyphen suchen…"), "win.glyphs")
         menu.append(tr("Schriften verwalten…"), "win.fonts")
+        menu.append(tr("Backups wiederherstellen…"), "win.backups")
         lm = Gio.Menu()
         lm.append("Deutsch", "win.lang::de")
         lm.append("English", "win.lang::en")
@@ -677,6 +681,54 @@ class Win(Adw.ApplicationWindow):
                            capture_output=True, text=True)
         self.notify(tr("tiny-dfr neu gestartet") if r.returncode == 0
                     else tr("Fehler: ") + f"{r.stderr.strip()[:120]}")
+
+    def on_backups(self, *_):
+        try:
+            names = [p.name for p in BACKUP_DIR.iterdir() if BACKUP_RE.match(p.name)]
+        except OSError:
+            names = []
+        names.sort(key=lambda n: BACKUP_RE.match(n).group(2, 3), reverse=True)
+        dlg = Adw.Dialog(title=tr("Backups wiederherstellen"),
+                         content_width=480, content_height=420)
+        tv = Adw.ToolbarView()
+        tv.add_top_bar(Adw.HeaderBar())
+        if not names:
+            tv.set_content(Adw.StatusPage(icon_name="document-open-recent-symbolic",
+                                          title=tr("Keine Backups vorhanden")))
+        else:
+            lb = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE,
+                             css_classes=["boxed-list"], margin_top=12,
+                             margin_bottom=12, margin_start=12, margin_end=12)
+            for n in names:
+                m = BACKUP_RE.match(n)
+                d, t = m.group(2), m.group(3)
+                r = Adw.ActionRow(
+                    title=GLib.markup_escape_text(m.group(1)),
+                    subtitle=f"{d[:4]}-{d[4:6]}-{d[6:]} {t[:2]}:{t[2:4]}:{t[4:]}")
+                b = Gtk.Button(label=tr("Wiederherstellen"), valign=Gtk.Align.CENTER)
+                b.connect("clicked", self._restore_clicked, n, dlg)
+                r.add_suffix(b)
+                lb.append(r)
+            sw = Gtk.ScrolledWindow(vexpand=True)
+            sw.set_child(lb)
+            tv.set_content(sw)
+        dlg.set_child(tv)
+        dlg.present(self)
+
+    def _restore_clicked(self, _b, name, dlg):
+        r = subprocess.run(["pkexec", HELPER, "restore", name],
+                           capture_output=True, text=True)
+        if r.returncode == 0:
+            dlg.close()
+            self.notify(tr("Wiederhergestellt: ") + name)
+        elif r.returncode == 3:
+            self.notify(tr("config.toml ungültig – nichts wiederhergestellt: ") + r.stderr.strip()[:160])
+        elif r.returncode == 4:
+            self.notify(tr("Backup nicht gefunden: ") + name)
+        elif r.returncode in (126, 127):
+            self.notify(tr("Abgebrochen"))
+        else:
+            self.notify(tr("Fehler: ") + r.stderr.strip()[:120])
 
     def on_install(self, _b):
         if not self.svg:

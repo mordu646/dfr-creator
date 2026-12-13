@@ -7,6 +7,13 @@ from pathlib import Path
 SETTINGS = Path.home() / ".config/dfr-creator/settings.json"
 
 EN = {
+    "Backups wiederherstellen…": "Restore backups…",
+    "Backups wiederherstellen": "Restore backups",
+    "Keine Backups vorhanden": "No backups available",
+    "Wiederherstellen": "Restore",
+    "Wiederhergestellt: ": "Restored: ",
+    "config.toml ungültig – nichts wiederhergestellt: ": "config.toml invalid – nothing restored: ",
+    "Backup nicht gefunden: ": "Backup not found: ",
     "Bild → SVG": "Image → SVG",
     "Text/Glyph → SVG": "Text/Glyph → SVG",
     "Glyphen suchen…": "Search glyphs…",
