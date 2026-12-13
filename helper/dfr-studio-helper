@@ -5,8 +5,11 @@ set -euo pipefail
 DEST=/etc/tiny-dfr
 BACKUP=$DEST/backup
 [[ $EUID -eq 0 ]] || { echo "Muss als root laufen" >&2; exit 1; }
-[[ $# -eq 2 && $1 == install && -d $2 ]] || { echo "Usage: $0 install <dir>" >&2; exit 1; }
-SRC=$2
+[[ $# -eq 2 && ( $1 == install && -d $2 || $1 == restore ) ]] || {
+    echo "Usage: $0 install <dir> | restore <backup-name>" >&2; exit 1; }
+MODE=$1
+ARG=$2
+SRC=$ARG
 TS=$(date +%Y%m%d-%H%M%S)
 
 validate() {
@@ -20,6 +23,21 @@ except tomllib.TOMLDecodeError as e:
     sys.exit(3)
 PY
 }
+
+if [[ $MODE == restore ]]; then
+    # Format: <name>.<YYYYmmdd-HHMMSS>, name nur svg oder config.toml
+    [[ $ARG =~ ^([A-Za-z0-9_-]+\.svg|config\.toml)\.[0-9]{8}-[0-9]{6}$ ]] \
+        || { echo "Ungültiger Backup-Name: $ARG" >&2; exit 2; }
+    TARGET=${BASH_REMATCH[1]}
+    [[ -f $BACKUP/$ARG && ! -L $BACKUP/$ARG ]] \
+        || { echo "Backup nicht gefunden: $ARG" >&2; exit 4; }
+    [[ $TARGET == config.toml ]] && validate "$BACKUP/$ARG"
+    [[ -e $DEST/$TARGET ]] && cp -a "$DEST/$TARGET" "$BACKUP/$TARGET.$TS"
+    install -m 0644 -o root -g root "$BACKUP/$ARG" "$DEST/$TARGET"
+    echo "wiederhergestellt: $DEST/$TARGET"
+    systemctl restart tiny-dfr
+    exit 0
+fi
 
 # 1. Erst alles prüfen, dann schreiben
 shopt -s nullglob
