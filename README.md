@@ -2,13 +2,16 @@
 
 **English** | [Deutsch](README.de.md)
 
-GTK4/Libadwaita tool that creates icons for the Touch Bar of MacBooks on Linux ([tiny-dfr](https://github.com/WhatAmISupposedToPutHere/tiny-dfr)).
+Create icons and edit the layout of the Touch Bar on MacBooks running Linux. A GTK4/Libadwaita app for [tiny-dfr](https://github.com/WhatAmISupposedToPutHere/tiny-dfr).
 
-- **Image → SVG**: convert PNG/JPG/… into a white SVG via potrace
-- **Text/Glyph → SVG**: letters, symbols and Nerd Font glyphs (search or code)
-- Adjustable output size (24–128 px), default 24×24
-- Live preview at Touch Bar size
-- One click: install to `/etc/tiny-dfr` (with backup) and restart tiny-dfr
+## Features
+
+- **Image → SVG**: convert PNG/JPG/… into a white SVG via potrace (threshold, invert, padding, speckle filter)
+- **Text/Glyph → SVG**: letters, symbols and Nerd Font glyphs, by character, code or name search
+- **Layout editor**: edit both key lists (Primary and Media), reorder, add, change or remove keys. Comments and all other settings in `config.toml` are preserved
+- **One-click install**: writes the SVG to `/etc/tiny-dfr` and restarts tiny-dfr
+- **Backups**: every write creates a backup; restore any of them from the menu
+- Output size 24–128 px, live preview at Touch Bar size
 - Copies ready-made `config.toml` lines to the clipboard
 - German and English UI, built-in help (F1)
 
@@ -20,7 +23,15 @@ Tested on Fedora 45 (T2-Linux), MacBook Pro 13" 2020 (A2251).
 |---|---|
 | ![Image → SVG](docs/screenshots/png-to-svg.png) | ![Text/Glyph → SVG](docs/screenshots/font-to-svg.png) |
 
+**Layout editor**
+
 ![Layout editor](docs/screenshots/layout-editor.png)
+
+## Requirements
+
+- Linux with [tiny-dfr](https://github.com/WhatAmISupposedToPutHere/tiny-dfr) as Touch Bar daemon
+- Fedora (the installer uses `dnf`)
+- `pkexec` (polkit) for writing to `/etc/tiny-dfr`
 
 ## Installation
 
@@ -32,7 +43,21 @@ cd dfr-creator
 
 The script installs missing packages via dnf (`python3-gobject gtk4 libadwaita librsvg2-tools python3-pillow potrace tiny-dfr`), puts the app into `~/.local` and a small helper into `/usr/local/libexec` that writes files to `/etc/tiny-dfr` via pkexec.
 
+Start the app from your application menu ("DFR Creator").
+
 Uninstall: `./uninstall.sh`
+
+## Usage
+
+1. Choose **Image → SVG** or **Text/Glyph → SVG**, set the size and check the live preview.
+2. Enter an icon name and click **Save as…** or **Install to /etc/tiny-dfr**.
+3. Use the **Layout editor** (menu) to put the icon on a key, then **Save & install**.
+4. Click **Restart tiny-dfr** to apply the changes.
+
+## Troubleshooting
+
+- **Touch Bar broken or empty after a change:** menu → *Restore backups…* and pick the last working one. A backup is only restored if its `config.toml` is valid.
+- **Backups are located in** `/etc/tiny-dfr/backup`.
 
 ## Security
 

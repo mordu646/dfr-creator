@@ -2,15 +2,18 @@
 
 [English](README.md) | **Deutsch**
 
-GTK4/Libadwaita-Tool, das Icons für die Touch Bar von MacBooks unter Linux erstellt ([tiny-dfr](https://github.com/WhatAmISupposedToPutHere/tiny-dfr)).
+Icons erstellen und das Layout der Touch Bar auf MacBooks unter Linux bearbeiten. Eine GTK4/Libadwaita-App für [tiny-dfr](https://github.com/WhatAmISupposedToPutHere/tiny-dfr).
 
-- **Bild → SVG**: PNG/JPG/… per potrace in ein weißes SVG umwandeln
-- **Text/Glyph → SVG**: Buchstaben, Symbole und Nerd-Font-Glyphen (Suche oder Code)
-- Einstellbare Ausgabegröße (24–128 px), Standard 24×24
-- Live-Vorschau in Touch-Bar-Größe
-- Ein Klick: installieren nach `/etc/tiny-dfr` (mit Backup) und tiny-dfr neu starten
+## Funktionen
+
+- **Bild → SVG**: PNG/JPG/… per potrace in ein weißes SVG umwandeln (Schwellwert, Invertieren, Rand, Fleckenfilter)
+- **Text/Glyph → SVG**: Buchstaben, Symbole und Nerd-Font-Glyphen, per Zeichen, Code oder Namenssuche
+- **Layout-Editor**: beide Tastenlisten (Primary und Media) bearbeiten, Tasten umsortieren, hinzufügen, ändern oder löschen. Kommentare und alle übrigen Einstellungen der `config.toml` bleiben erhalten
+- **Ein-Klick-Installation**: schreibt das SVG nach `/etc/tiny-dfr` und startet tiny-dfr neu
+- **Backups**: bei jedem Schreiben entsteht ein Backup, jedes lässt sich im Menü wiederherstellen
+- Ausgabegröße 24–128 px, Live-Vorschau in Touch-Bar-Größe
 - Kopiert fertige `config.toml`-Zeilen in die Zwischenablage
-- Deutsch und Englisch, eingebaute Anleitung (F1)
+- Deutsche und englische Oberfläche, eingebaute Hilfe (F1)
 
 Getestet auf Fedora 45 (T2-Linux), MacBook Pro 13" 2020 (A2251).
 
@@ -20,7 +23,15 @@ Getestet auf Fedora 45 (T2-Linux), MacBook Pro 13" 2020 (A2251).
 |---|---|
 | ![Bild → SVG](docs/screenshots/png-to-svg.png) | ![Text/Glyph → SVG](docs/screenshots/font-to-svg.png) |
 
+**Layout-Editor**
+
 ![Layout-Editor](docs/screenshots/layout-editor.png)
+
+## Voraussetzungen
+
+- Linux mit [tiny-dfr](https://github.com/WhatAmISupposedToPutHere/tiny-dfr) als Touch-Bar-Dienst
+- Fedora (das Installationsskript nutzt `dnf`)
+- `pkexec` (polkit) zum Schreiben nach `/etc/tiny-dfr`
 
 ## Installation
 
@@ -30,13 +41,27 @@ cd dfr-creator
 ./install.sh
 ```
 
-Das Skript installiert fehlende Pakete per dnf (`python3-gobject gtk4 libadwaita librsvg2-tools python3-pillow potrace tiny-dfr`), legt die App nach `~/.local` und einen kleinen Helper nach `/usr/local/libexec`, der per pkexec die Dateien in `/etc/tiny-dfr` schreibt.
+Das Skript installiert fehlende Pakete per dnf (`python3-gobject gtk4 libadwaita librsvg2-tools python3-pillow potrace tiny-dfr`), legt die App unter `~/.local` ab und einen kleinen Helper unter `/usr/local/libexec`, der per pkexec Dateien nach `/etc/tiny-dfr` schreibt.
 
-Entfernen: `./uninstall.sh`
+Starten über das Anwendungsmenü („DFR Creator“).
+
+Deinstallation: `./uninstall.sh`
+
+## Benutzung
+
+1. **Bild → SVG** oder **Text/Glyph → SVG** wählen, Größe einstellen, Vorschau prüfen.
+2. Icon-Namen eingeben und **Speichern unter…** oder **In /etc/tiny-dfr installieren** klicken.
+3. Im **Layout-Editor** (Menü) das Icon einer Taste zuweisen, dann **Speichern & installieren**.
+4. Mit **tiny-dfr neu starten** übernehmen.
+
+## Fehlerbehebung
+
+- **Touch Bar defekt oder leer nach einer Änderung:** Menü → *Backups wiederherstellen…* und das letzte funktionierende wählen. Ein Backup wird nur wiederhergestellt, wenn seine `config.toml` gültig ist.
+- **Backups liegen in** `/etc/tiny-dfr/backup`.
 
 ## Sicherheit
 
-Der Helper nimmt nur Dateinamen der Form `[A-Za-z0-9_-]+.svg` und `config.toml` an, legt vor dem Überschreiben ein Backup in `/etc/tiny-dfr/backup` an und läuft nur nach Passwortabfrage.
+Der Helper akzeptiert nur Dateinamen der Form `[A-Za-z0-9_-]+.svg` und `config.toml`, legt vor dem Überschreiben ein Backup in `/etc/tiny-dfr/backup` an und läuft nur nach Passwortabfrage.
 
 ## Autor
 
