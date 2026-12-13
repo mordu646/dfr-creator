@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import tomllib
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -28,6 +29,20 @@ NERD = "JetBrainsMono Nerd Font"
 NERD_URL = "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip"
 CFG = Path.home() / ".config/dfr-creator/fonts.json"
 GLYPH_URL = "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/master/glyphnames.json"
+
+TINY_CFG = Path("/etc/tiny-dfr/config.toml")
+
+
+def check_config(path=TINY_CFG):
+    """None wenn ok/fehlt, sonst Fehlertext."""
+    if not path.exists():
+        return None
+    try:
+        with open(path, "rb") as f:
+            tomllib.load(f)
+    except (tomllib.TOMLDecodeError, OSError) as e:
+        return str(e)
+    return None
 GLYPH_CACHE = Path.home() / ".cache/dfr-creator/glyphnames.json"
 
 
@@ -570,7 +585,7 @@ class Win(Adw.ApplicationWindow):
 
     # ---------- Logik ----------
     def notify(self, msg):
-        self.toast.add_toast(Adw.Toast(title=GLib.markup_escape_text(msg), timeout=3))
+        self.toast.add_toast(Adw.Toast(title=GLib.markup_escape_text(msg), timeout=6))
 
     def icon_name(self):
         n = re.sub(r"[^A-Za-z0-9_-]", "_", self.name.get_text().strip())
@@ -655,6 +670,9 @@ class Win(Adw.ApplicationWindow):
             self.notify(tr("Fehler: ") + f"{e}")
 
     def on_restart(self, _b):
+        err = check_config()
+        if err:
+            return self.notify(tr("config.toml ungültig – kein Neustart: ") + err)
         r = subprocess.run(["pkexec", "systemctl", "restart", "tiny-dfr"],
                            capture_output=True, text=True)
         self.notify(tr("tiny-dfr neu gestartet") if r.returncode == 0
@@ -667,8 +685,17 @@ class Win(Adw.ApplicationWindow):
         Path(td, f"{self.icon_name()}.svg").write_text(self.svg)
         r = subprocess.run(["pkexec", HELPER, "install", td],
                            capture_output=True, text=True)
-        self.notify(tr("Installiert: ") + f"{self.icon_name()}" if r.returncode == 0
-                    else tr("Fehler: ") + f"{r.stderr.strip()[:120]}")
+        if r.returncode == 0:
+            msg = tr("Installiert: ") + self.icon_name()
+        elif r.returncode == 3:
+            msg = tr("config.toml ungültig – nichts installiert: ") + r.stderr.strip()[:160]
+        elif r.returncode == 2:
+            msg = tr("Ungültiger Dateiname: ") + self.icon_name()
+        elif r.returncode in (126, 127):
+            msg = tr("Abgebrochen")
+        else:
+            msg = tr("Fehler: ") + r.stderr.strip()[:120]
+        self.notify(msg)
 
 
 class App(Adw.Application):
