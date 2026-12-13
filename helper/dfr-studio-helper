@@ -9,14 +9,33 @@ BACKUP=$DEST/backup
 SRC=$2
 TS=$(date +%Y%m%d-%H%M%S)
 
-mkdir -p "$DEST" "$BACKUP"
+validate() {
+    /usr/bin/python3 - "$1" <<'PY'
+import sys, tomllib
+try:
+    with open(sys.argv[1], "rb") as f:
+        tomllib.load(f)
+except tomllib.TOMLDecodeError as e:
+    print(f"config.toml ungültig: {e}", file=sys.stderr)
+    sys.exit(3)
+PY
+}
 
-backup() { [[ -e $DEST/$1 ]] && cp -a "$DEST/$1" "$BACKUP/$1.$TS" || true; }
-
+# 1. Erst alles prüfen, dann schreiben
 shopt -s nullglob
 for f in "$SRC"/*.svg; do
     n=$(basename "$f")
     [[ $n =~ ^[A-Za-z0-9_-]+\.svg$ ]] || { echo "Ungültiger Name: $n" >&2; exit 2; }
+done
+[[ -f $SRC/config.toml ]] && validate "$SRC/config.toml"
+[[ -f $DEST/config.toml && ! -f $SRC/config.toml ]] && validate "$DEST/config.toml"
+
+# 2. Installieren
+mkdir -p "$DEST" "$BACKUP"
+backup() { [[ -e $DEST/$1 ]] && cp -a "$DEST/$1" "$BACKUP/$1.$TS" || true; }
+
+for f in "$SRC"/*.svg; do
+    n=$(basename "$f")
     backup "$n"
     install -m 0644 -o root -g root "$f" "$DEST/$n"
     echo "installiert: $DEST/$n"
