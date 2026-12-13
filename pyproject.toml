@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dfr-creator"
-version = "0.2.0"
+version = "0.3.0"
 description = "Create touch bar icons for tiny-dfr from images, text and Nerd Font glyphs"
 readme = "README.md"
 license = {text = "MIT"}
