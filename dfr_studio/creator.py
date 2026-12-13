@@ -168,7 +168,7 @@ class Win(Adw.ApplicationWindow):
         self.favs = load_favs()
 
         for name, cb in (("fonts", self.on_fonts), ("about", self.on_about), ("glyphs", self.on_glyphs), ("help", self.on_help),
-                         ("backups", self.on_backups)):
+                         ("backups", self.on_backups), ("layout", self.on_layout)):
             a = Gio.SimpleAction.new(name, None)
             a.connect("activate", cb)
             self.add_action(a)
@@ -187,6 +187,7 @@ class Win(Adw.ApplicationWindow):
         menu = Gio.Menu()
         menu.append(tr("Glyphen suchen…"), "win.glyphs")
         menu.append(tr("Schriften verwalten…"), "win.fonts")
+        menu.append(tr("Layout bearbeiten…"), "win.layout")
         menu.append(tr("Backups wiederherstellen…"), "win.backups")
         lm = Gio.Menu()
         lm.append("Deutsch", "win.lang::de")
@@ -748,6 +749,11 @@ class Win(Adw.ApplicationWindow):
         else:
             msg = tr("Fehler: ") + r.stderr.strip()[:120]
         self.notify(msg)
+
+
+    def on_layout(self, *_):
+        from .layout import LayoutDialog
+        LayoutDialog(self).present(self)
 
 
 class App(Adw.Application):

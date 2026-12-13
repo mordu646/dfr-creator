@@ -1,0 +1,345 @@
+"""Visueller Layout-Editor für /etc/tiny-dfr/config.toml.
+
+Ersetzt nur PrimaryLayerKeys/MediaLayerKeys im Text;
+Kommentare und übrige Einstellungen bleiben erhalten.
+"""
+import json
+import re
+import subprocess
+import tempfile
+import tomllib
+from pathlib import Path
+
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, GLib, Gtk
+
+from .i18n import tr
+
+TINY_CFG = Path("/etc/tiny-dfr/config.toml")
+DEFAULT_CFG = Path("/usr/share/tiny-dfr/config.toml")
+HELPER = "/usr/local/libexec/dfr-studio-helper"
+ICON_DIRS = (Path("/etc/tiny-dfr"), Path("/usr/share/tiny-dfr"))
+LAYERS = (("PrimaryLayerKeys", "Primär", "input-keyboard-symbolic"),
+          ("MediaLayerKeys", "Media", "multimedia-player-symbolic"))
+ICON_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+KEY_RE = re.compile(r"^[A-Za-z0-9_]+$")
+
+
+# ---------- Config lesen/schreiben ----------
+
+def load():
+    path = TINY_CFG if TINY_CFG.exists() else DEFAULT_CFG
+    text = path.read_text()
+    data = tomllib.loads(text)
+    return text, {n: [dict(e) for e in data.get(n, [])] for n, *_ in LAYERS}
+
+
+def icon_exists(name):
+    return any((d / f"{name}.{ext}").exists() for d in ICON_DIRS for ext in ("svg", "png"))
+
+
+def _val(v):
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return str(v)
+    if isinstance(v, str):
+        return json.dumps(v, ensure_ascii=False)
+    if isinstance(v, list):
+        return "[" + ", ".join(_val(x) for x in v) + "]"
+    raise TypeError(f"Nicht unterstützter Wert: {v!r}")
+
+
+def _fmt_rows(keys):
+    """Einträge als Zeilen, spaltenweise ausgerichtet."""
+    fields = [[f"{k} = {_val(v)}" for k, v in e.items()] for e in keys]
+    width = {}
+    for f in fields:
+        for i, x in enumerate(f):
+            width[i] = max(width.get(i, 0), len(x))
+    rows = []
+    for f in fields:
+        parts = [(x + ",").ljust(width[i] + 2) if i < len(f) - 1 else x.ljust(width[i])
+                 for i, x in enumerate(f)]
+        rows.append("    { " + "".join(parts) + " }")
+    return rows
+
+
+def _parse_block(inner):
+    """Zerlegt Array-Inhalt in (kopf, [(kommentare, eintrag)], fuß) oder None."""
+    head, items, pending = [], [], []
+    for line in inner.split("\n"):
+        st = line.strip()
+        if not st.startswith("{"):
+            pending.append(line)
+            continue
+        try:
+            entry = tomllib.loads("x = [\n" + line + "\n]")["x"]
+        except tomllib.TOMLDecodeError:
+            return None
+        if len(entry) != 1:
+            return None
+        if not items:
+            head, pending = pending, []
+        items.append((pending, entry[0]))
+        pending = []
+    return head, items, pending
+
+
+def dump_keys(name, keys, inner=None):
+    parsed = _parse_block(inner) if inner is not None else None
+    rows = _fmt_rows(keys)
+    if not parsed:
+        return f"{name} = [\n" + ",\n".join(rows) + "\n]"
+    head, items, foot = parsed
+    pool = list(items)
+    out = [l for l in head if l.strip()] and head or []
+    for i, (e, row) in enumerate(zip(keys, rows)):
+        for j, (com, orig) in enumerate(pool):
+            if orig == e:
+                out += com
+                del pool[j]
+                break
+        out.append(row + ("," if i < len(keys) - 1 else ""))
+    out += foot
+    while out and not out[0].strip():
+        out.pop(0)
+    return f"{name} = [\n" + "\n".join(out).rstrip() + "\n]"
+
+
+def _span(text, name):
+    """(start, end) des Arrays `name = [...]`, beachtet Strings und Kommentare."""
+    m = re.search(rf"^[ \t]*{name}[ \t]*=[ \t]*\[", text, re.M)
+    if not m:
+        return None
+    i, depth, q = m.end(), 1, None
+    while i < len(text):
+        c = text[i]
+        if q:
+            if c == "\\" and q == '"':
+                i += 2
+                continue
+            if c == q:
+                q = None
+        elif c in "\"'":
+            q = c
+        elif c == "#":
+            j = text.find("\n", i)
+            i = len(text) if j < 0 else j
+            continue
+        elif c == "[":
+            depth += 1
+        elif c == "]":
+            depth -= 1
+            if depth == 0:
+                return m.start(), i + 1
+        i += 1
+    raise ValueError(f"{name}: schließende Klammer fehlt")
+
+
+def render(text, layers):
+    orig = tomllib.loads(text)
+    for name, *_ in LAYERS:
+        if orig.get(name) == layers[name]:
+            continue
+        sp = _span(text, name)
+        if sp:
+            blk = text[sp[0]:sp[1]]
+            inner = blk[blk.index("[") + 1:-1]
+            text = text[:sp[0]] + dump_keys(name, layers[name], inner) + text[sp[1]:]
+        else:
+            text = text.rstrip("\n") + "\n\n" + dump_keys(name, layers[name]) + "\n"
+    data = tomllib.loads(text)
+    for name, *_ in LAYERS:
+        if data.get(name) != layers[name]:
+            raise ValueError(f"{name}: Prüfung nach dem Schreiben fehlgeschlagen")
+    return text
+
+
+# ---------- Dialog: einzelne Taste ----------
+
+class KeyDialog(Adw.Dialog):
+    def __init__(self, entry, on_done):
+        super().__init__(title=tr("Taste bearbeiten"), content_width=440)
+        self.entry, self.on_done = dict(entry), on_done
+
+        hb = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
+        cancel = Gtk.Button(label=tr("Abbrechen"))
+        cancel.connect("clicked", lambda *_: self.close())
+        ok = Gtk.Button(label=tr("Übernehmen"), css_classes=["suggested-action"])
+        ok.connect("clicked", self._ok)
+        hb.pack_start(cancel)
+        hb.pack_end(ok)
+
+        self.kind = Adw.ComboRow(title=tr("Typ"), model=Gtk.StringList.new(["Text", "Icon"]))
+        self.kind.set_selected(1 if "Icon" in entry else 0)
+        self.value = Adw.EntryRow(title=tr("Text / Icon-Name"),
+                                  text=str(entry.get("Icon", entry.get("Text", ""))))
+        act = entry.get("Action", "")
+        self.action = Adw.EntryRow(title=tr("Aktion (Kombination: LeftCtrl+LeftAlt+P)"),
+                                   text="+".join(act) if isinstance(act, list) else str(act))
+
+        grp = Adw.PreferencesGroup(margin_top=12, margin_bottom=12,
+                                   margin_start=12, margin_end=12)
+        for r in (self.kind, self.value, self.action):
+            grp.add(r)
+        self.err = Gtk.Label(css_classes=["error"], wrap=True, visible=False,
+                             margin_bottom=12, margin_start=12, margin_end=12)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.append(grp)
+        box.append(self.err)
+
+        tv = Adw.ToolbarView()
+        tv.add_top_bar(hb)
+        tv.set_content(box)
+        self.set_child(tv)
+
+    def _fail(self, msg):
+        self.err.set_label(msg)
+        self.err.set_visible(True)
+
+    def _ok(self, _b):
+        val = self.value.get_text().strip()
+        parts = [p.strip() for p in self.action.get_text().split("+") if p.strip()]
+        icon = self.kind.get_selected() == 1
+        if not val or not parts:
+            return self._fail(tr("Wert und Aktion dürfen nicht leer sein"))
+        if icon and not ICON_RE.match(val):
+            return self._fail(tr("Ungültiger Icon-Name: ") + val)
+        bad = [p for p in parts if not KEY_RE.match(p)]
+        if bad:
+            return self._fail(tr("Ungültige Taste: ") + ", ".join(bad))
+        extra = {k: v for k, v in self.entry.items() if k not in ("Text", "Icon", "Action")}
+        new = {("Icon" if icon else "Text"): val,
+               "Action": parts[0] if len(parts) == 1 else parts, **extra}
+        self.on_done(new)
+        self.close()
+
+
+# ---------- Dialog: Layout ----------
+
+class LayoutDialog(Adw.Dialog):
+    def __init__(self, win):
+        super().__init__(title=tr("Touch-Bar-Layout"), content_width=580, content_height=640)
+        self.win = win
+        self.lists = {}
+        self.toasts = Adw.ToastOverlay()
+
+        hb = Adw.HeaderBar()
+        self.save_btn = Gtk.Button(label=tr("Speichern & installieren"),
+                                   css_classes=["suggested-action"])
+        self.save_btn.connect("clicked", self._save)
+        hb.pack_start(self.save_btn)
+        stack = Adw.ViewStack()
+        hb.set_title_widget(Adw.ViewSwitcher(stack=stack, policy=Adw.ViewSwitcherPolicy.WIDE))
+
+        tv = Adw.ToolbarView()
+        tv.add_top_bar(hb)
+        try:
+            self.text, self.layers = load()
+        except (OSError, tomllib.TOMLDecodeError) as e:
+            self.save_btn.set_sensitive(False)
+            tv.set_content(Adw.StatusPage(icon_name="dialog-error-symbolic",
+                                          title=tr("config.toml nicht lesbar"),
+                                          description=GLib.markup_escape_text(str(e))))
+        else:
+            for name, label, icon in LAYERS:
+                lb = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE,
+                                 css_classes=["boxed-list"])
+                add = Gtk.Button(label=tr("Taste hinzufügen"), halign=Gtk.Align.CENTER,
+                                 css_classes=["pill"])
+                add.connect("clicked", self._add, name)
+                box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
+                              margin_top=12, margin_bottom=12,
+                              margin_start=12, margin_end=12)
+                box.append(lb)
+                box.append(add)
+                sw = Gtk.ScrolledWindow(vexpand=True)
+                sw.set_child(box)
+                stack.add_titled_with_icon(sw, name, tr(label), icon)
+                self.lists[name] = lb
+                self._fill(name)
+            tv.set_content(stack)
+        self.toasts.set_child(tv)
+        self.set_child(self.toasts)
+
+    def notify(self, msg):
+        self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(msg), timeout=4))
+
+    @staticmethod
+    def _btn(icon, tip, cb, *args, sensitive=True):
+        b = Gtk.Button(icon_name=icon, tooltip_text=tip, valign=Gtk.Align.CENTER,
+                       css_classes=["flat"], sensitive=sensitive)
+        b.connect("clicked", lambda _b: cb(*args))
+        return b
+
+    def _fill(self, name):
+        lb, keys = self.lists[name], self.layers[name]
+        lb.remove_all()
+        for i, e in enumerate(keys):
+            act = e.get("Action", "")
+            act = "+".join(act) if isinstance(act, list) else str(act)
+            if "Icon" in e:
+                title, sub = str(e["Icon"]), f"Icon · {act}"
+                if not icon_exists(e["Icon"]):
+                    sub += " · " + tr("⚠ Icon nicht gefunden")
+            else:
+                title, sub = str(e.get("Text", "")), f"Text · {act}"
+            r = Adw.ActionRow(title=GLib.markup_escape_text(title),
+                              subtitle=GLib.markup_escape_text(sub))
+            r.add_prefix(Gtk.Label(label=str(i + 1), width_chars=2, css_classes=["dim-label"]))
+            r.add_suffix(self._btn("go-up-symbolic", tr("Nach oben"),
+                                   self._move, name, i, -1, sensitive=i > 0))
+            r.add_suffix(self._btn("go-down-symbolic", tr("Nach unten"),
+                                   self._move, name, i, 1, sensitive=i < len(keys) - 1))
+            r.add_suffix(self._btn("document-edit-symbolic", tr("Bearbeiten"),
+                                   self._edit, name, i))
+            r.add_suffix(self._btn("user-trash-symbolic", tr("Entfernen"),
+                                   self._delete, name, i))
+            lb.append(r)
+
+    def _move(self, name, i, d):
+        k = self.layers[name]
+        k[i], k[i + d] = k[i + d], k[i]
+        self._fill(name)
+
+    def _delete(self, name, i):
+        del self.layers[name][i]
+        self._fill(name)
+
+    def _edit(self, name, i):
+        def done(e):
+            self.layers[name][i] = e
+            self._fill(name)
+        KeyDialog(self.layers[name][i], done).present(self)
+
+    def _add(self, _b, name):
+        def done(e):
+            self.layers[name].append(e)
+            self._fill(name)
+        KeyDialog({"Text": "", "Action": ""}, done).present(self)
+
+    def _save(self, _b):
+        for name, label, _i in LAYERS:
+            if not self.layers[name]:
+                return self.notify(tr("Ebene ist leer: ") + tr(label))
+        try:
+            text = render(self.text, self.layers)
+        except (ValueError, TypeError, tomllib.TOMLDecodeError) as e:
+            return self.notify(tr("Fehler: ") + str(e)[:160])
+        td = tempfile.mkdtemp(prefix="dfr-")
+        Path(td, "config.toml").write_text(text)
+        r = subprocess.run(["pkexec", HELPER, "install", td],
+                           capture_output=True, text=True)
+        if r.returncode == 0:
+            self.text = text
+            self.close()
+            self.win.notify(tr("Layout gespeichert, tiny-dfr neu gestartet"))
+        elif r.returncode == 3:
+            self.notify(tr("config.toml ungültig – nichts installiert: ") + r.stderr.strip()[:160])
+        elif r.returncode in (126, 127):
+            self.notify(tr("Abgebrochen"))
+        else:
+            self.notify(tr("Fehler: ") + r.stderr.strip()[:120])
