@@ -14,6 +14,12 @@ GTK4/Libadwaita tool that creates icons for the Touch Bar of MacBooks on Linux (
 
 Tested on Fedora 45 (T2-Linux), MacBook Pro 13" 2020 (A2251).
 
+## Screenshots
+
+| Image → SVG | Text/Glyph → SVG |
+|---|---|
+| ![Image → SVG](docs/screenshots/png-to-svg.png) | ![Text/Glyph → SVG](docs/screenshots/font-to-svg.png) |
+
 ## Installation
 
 ```bash
