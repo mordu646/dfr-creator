@@ -14,6 +14,12 @@ GTK4/Libadwaita-Tool, das Icons für die Touch Bar von MacBooks unter Linux erst
 
 Getestet auf Fedora 45 (T2-Linux), MacBook Pro 13" 2020 (A2251).
 
+## Screenshots
+
+| Bild → SVG | Text/Glyph → SVG |
+|---|---|
+| ![Bild → SVG](docs/screenshots/png-to-svg.png) | ![Text/Glyph → SVG](docs/screenshots/font-to-svg.png) |
+
 ## Installation
 
 ```bash
