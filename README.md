@@ -53,7 +53,7 @@ cd dfr-creator
 ./install.sh
 ```
 
-The script installs missing packages via dnf (`python3-gobject gtk4 libadwaita librsvg2-tools python3-pillow potrace tiny-dfr`), puts the app into `~/.local` and a small helper into `/usr/local/libexec` that writes files to `/etc/tiny-dfr` via pkexec.
+The script installs missing packages via dnf (`python3-gobject gobject-introspection gtk4 libadwaita librsvg2-tools python3-pillow potrace tiny-dfr`), puts the app into `~/.local` and a small helper into `/usr/local/libexec` that writes files to `/etc/tiny-dfr` via pkexec.
 
 Start the app from your application menu ("DFR Creator").
 

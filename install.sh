@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 
 echo "==> Abhängigkeiten prüfen"
 need=()
-for p in python3-gobject gtk4 libadwaita librsvg2-tools python3-pillow potrace tiny-dfr; do
+for p in python3-gobject gobject-introspection gtk4 libadwaita librsvg2-tools python3-pillow potrace tiny-dfr; do
     rpm -q "$p" >/dev/null 2>&1 || need+=("$p")
 done
 if ((${#need[@]})); then

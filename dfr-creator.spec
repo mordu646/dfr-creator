@@ -15,6 +15,8 @@ BuildRequires:  desktop-file-utils
 # Runtime dependencies: needed for the import check, and the build fails
 # on Fedora releases that do not provide them.
 BuildRequires:  python3-gobject
+# cairo-1.0.typelib, loaded by GTK
+BuildRequires:  gobject-introspection
 BuildRequires:  gtk4
 BuildRequires:  libadwaita
 BuildRequires:  librsvg2-tools
@@ -22,6 +24,7 @@ BuildRequires:  potrace
 BuildRequires:  tiny-dfr
 
 Requires:       python3-gobject
+Requires:       gobject-introspection
 Requires:       gtk4
 Requires:       libadwaita
 Requires:       librsvg2-tools
