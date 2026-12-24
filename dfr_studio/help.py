@@ -22,6 +22,9 @@ DE = [
 "6. Unten: tiny-dfr neu starten → fertig"),
 ("Bild → SVG",
 "Am besten eignen sich kontrastreiche Motive, z. B. schwarz auf weiß.\n\n"
+"Bild laden: Öffnen…, aus dem Dateimanager ins Fenster ziehen oder mit Strg+V einfügen.\n\n"
+"Mehrere Bilder auf einmal: Zielordner wählen, jedes Bild wird mit den aktuellen "
+"Einstellungen ein eigenes SVG. Vorhandene Dateien werden nicht überschrieben.\n\n"
 "• Schwellwert: ab welcher Helligkeit ein Pixel zum Motiv zählt\n"
 "• Invertieren: für helle Motive auf dunklem Grund\n"
 "• Rand: Abstand des Motivs zum Rand\n"
@@ -77,6 +80,9 @@ EN = [
 "6. Bottom: Restart tiny-dfr → done"),
 ("Image → SVG",
 "High-contrast motifs work best, e.g. black on white.\n\n"
+"Load an image: Open…, drag it from the file manager into the window, or paste with Ctrl+V.\n\n"
+"Several images at once: choose a target folder, each image becomes its own SVG "
+"using the current settings. Existing files are never overwritten.\n\n"
 "• Threshold: brightness at which a pixel counts as motif\n"
 "• Invert: for light motifs on dark background\n"
 "• Padding: space around the motif\n"
