@@ -7,6 +7,7 @@ Create icons and edit the layout of the Touch Bar on MacBooks running Linux. A G
 ## Features
 
 - **Image → SVG**: convert PNG/JPG/… into a white SVG via potrace (threshold, invert, padding, speckle filter)
+- **Drag & drop, Ctrl+V, several files**: drop images into the window or paste them; several images become one SVG each in a folder of your choice
 - **Text/Glyph → SVG**: letters, symbols and Nerd Font glyphs, by character, code or name search
 - **Layout editor**: edit both key lists (Primary and Media), reorder, add, change or remove keys. Comments and all other settings in `config.toml` are preserved
 - **One-click install**: writes the SVG to `/etc/tiny-dfr` and restarts tiny-dfr
