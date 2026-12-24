@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=DFR Creator
+Comment=Create Touch Bar icons for tiny-dfr
+Comment[de]=Touch-Bar-Icons für tiny-dfr erstellen
+Exec=dfr-creator
+Icon=dfr-creator
+Terminal=false
+Categories=Graphics;
+StartupWMClass=de.mordu.DfrCreator

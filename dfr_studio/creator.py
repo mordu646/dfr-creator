@@ -19,14 +19,14 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 from PIL import Image, ImageDraw, ImageFont
 
 from .batch import convert_all, is_image, safe_name
+from .paths import HELPER
 from .vectorize import raster_to_svg
 from . import i18n
 from .i18n import tr
 from . import help as helptext
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 WIKI = "https://wiki.mordulab.bid"
-HELPER = "/usr/local/libexec/dfr-studio-helper"
 NERD = "JetBrainsMono Nerd Font"
 NERD_URL = "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip"
 CFG = Path.home() / ".config/dfr-creator/fonts.json"

@@ -36,17 +36,28 @@ Tested on Fedora 45 (T2-Linux), MacBook Pro 13" 2020 (A2251).
 
 ## Installation
 
+### Fedora package (COPR)
+
+```bash
+sudo dnf copr enable mordu/dfr-creator
+sudo dnf install dfr-creator
+```
+
+If you installed DFR Creator with `install.sh` before, run `./uninstall.sh` first. Otherwise the old copy in your home directory keeps starting.
+
+### From source
+
 ```bash
 git clone https://github.com/mordu646/dfr-creator.git
 cd dfr-creator
 ./install.sh
 ```
 
-The script installs missing packages via dnf (`python3-gobject gtk4 libadwaita librsvg2-tools python3-pillow potrace tiny-dfr`), puts the app into `~/.local` and a small helper into `/usr/local/libexec` that writes files to `/etc/tiny-dfr` via pkexec.
+The script installs missing packages via dnf (`python3-gobject gobject-introspection gtk4 libadwaita librsvg2-tools python3-pillow potrace tiny-dfr`), puts the app into `~/.local` and a small helper into `/usr/local/libexec` that writes files to `/etc/tiny-dfr` via pkexec.
 
 Start the app from your application menu ("DFR Creator").
 
-Uninstall: `./uninstall.sh`
+Uninstall: `sudo dnf remove dfr-creator` (package) or `./uninstall.sh` (from source)
 
 ## Usage
 

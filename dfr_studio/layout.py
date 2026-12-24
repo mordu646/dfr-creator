@@ -16,10 +16,10 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk
 
 from .i18n import tr
+from .paths import HELPER
 
 TINY_CFG = Path("/etc/tiny-dfr/config.toml")
 DEFAULT_CFG = Path("/usr/share/tiny-dfr/config.toml")
-HELPER = "/usr/local/libexec/dfr-studio-helper"
 ICON_DIRS = (Path("/etc/tiny-dfr"), Path("/usr/share/tiny-dfr"))
 LAYERS = (("PrimaryLayerKeys", "Primär", "input-keyboard-symbolic"),
           ("MediaLayerKeys", "Media", "multimedia-player-symbolic"))

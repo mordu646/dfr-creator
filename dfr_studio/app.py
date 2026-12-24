@@ -12,8 +12,8 @@ from gi.repository import Adw, Gdk, GdkPixbuf, GLib, Gtk
 
 from . import sources
 from .normalize import normalize
+from .paths import HELPER
 
-HELPER = "/usr/local/libexec/dfr-studio-helper"
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 CSS = ".touchbar { background: #000; border-radius: 12px; padding: 32px; }"
 
