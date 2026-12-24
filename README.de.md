@@ -36,6 +36,17 @@ Getestet auf Fedora 45 (T2-Linux), MacBook Pro 13" 2020 (A2251).
 
 ## Installation
 
+### Fedora-Paket (COPR)
+
+```bash
+sudo dnf copr enable mordu/dfr-creator
+sudo dnf install dfr-creator
+```
+
+Wer den DFR Creator vorher mit `install.sh` installiert hat, führt zuerst `./uninstall.sh` aus. Sonst startet weiter die alte Kopie im Home-Verzeichnis.
+
+### Aus dem Quellcode
+
 ```bash
 git clone https://github.com/mordu646/dfr-creator.git
 cd dfr-creator
@@ -46,7 +57,7 @@ Das Skript installiert fehlende Pakete per dnf (`python3-gobject gtk4 libadwaita
 
 Starten über das Anwendungsmenü („DFR Creator“).
 
-Deinstallation: `./uninstall.sh`
+Deinstallation: `sudo dnf remove dfr-creator` (Paket) oder `./uninstall.sh` (Quellcode)
 
 ## Benutzung
 
