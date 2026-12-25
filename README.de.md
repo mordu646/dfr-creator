@@ -25,10 +25,12 @@ Getestet auf Fedora 45 (T2-Linux), MacBook Pro 13" 2020 (A2251).
 | Bild → SVG | Text/Glyph → SVG |
 |---|---|
 | ![Bild → SVG](docs/screenshots/png-to-svg.png) | ![Text/Glyph → SVG](docs/screenshots/font-to-svg.png) |
+| **Galerie** | **Layout-Editor** |
+| ![Galerie](docs/screenshots/gallery.png) | ![Layout-Editor](docs/screenshots/layout-editor.png) |
 
-**Layout-Editor**
+**Testmodus: ohne „Behalten“ kommt das alte Layout zurück**
 
-![Layout-Editor](docs/screenshots/layout-editor.png)
+<img src="docs/screenshots/test-mode.png" alt="Testmodus" width="600">
 
 ## Voraussetzungen
 
