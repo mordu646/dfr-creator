@@ -1,5 +1,7 @@
 #!/usr/bin/bash
 # dfr-studio-helper install <staging_dir>
+# dfr-studio-helper test <staging_dir>    Layout 10 s testen, "keep" auf stdin behält es
+# dfr-studio-helper test-revert           laufenden Test beenden
 # dfr-studio-helper restore <backup-name>
 # dfr-studio-helper rename <alt> <neu> [<staging_dir mit config.toml>]
 # dfr-studio-helper delete <icon> [<staging_dir mit config.toml>]
@@ -8,12 +10,13 @@ set -euo pipefail
 DEST=/etc/tiny-dfr
 BACKUP=$DEST/backup
 [[ $EUID -eq 0 ]] || { echo "Muss als root laufen" >&2; exit 1; }
-[[ $# -eq 2 && ( $1 == install && -d $2 || $1 == restore || $1 == delete ) \
+[[ $# -eq 1 && $1 == test-revert \
+   || $# -eq 2 && ( ( $1 == install || $1 == test ) && -d $2 || $1 == restore || $1 == delete ) \
    || $# -eq 3 && ( $1 == rename || $1 == delete && -d $3 ) \
    || $# -eq 4 && $1 == rename && -d $4 ]] || {
-    echo "Usage: $0 install <dir> | restore <backup-name> | rename <old> <new> [<dir>] | delete <icon> [<dir>]" >&2; exit 1; }
+    echo "Usage: $0 install <dir> | test <dir> | test-revert | restore <backup-name> | rename <old> <new> [<dir>] | delete <icon> [<dir>]" >&2; exit 1; }
 MODE=$1
-ARG=$2
+ARG=${2:-}
 SRC=$ARG
 TS=$(date +%Y%m%d-%H%M%S)
 
@@ -29,6 +32,112 @@ except tomllib.TOMLDecodeError as e:
 PY
 }
 
+# reset-failed: nach mehreren Abstürzen verweigert systemd sonst den Neustart
+restart_dfr() {
+    systemctl reset-failed tiny-dfr 2>/dev/null || true
+    systemctl restart tiny-dfr
+}
+
+# ---------- Testmodus ----------
+# Das Testlayout liegt nur in /run und wird tiny-dfr per Drop-in untergeschoben.
+# /etc/tiny-dfr bleibt unberührt, ein Neustart des Rechners beendet den Test also immer.
+TEST_SECONDS=10
+RUN=/run/dfr-creator
+DROPIN=/run/systemd/system/tiny-dfr.service.d/90-dfr-creator-test.conf
+WATCHDOG=dfr-creator-test-revert
+
+remove_test() {
+    rm -f "$DROPIN" "$RUN/config.toml"
+    rmdir "${DROPIN%/*}" 2>/dev/null || true
+    systemctl daemon-reload
+}
+
+# tiny-dfr bleibt nach einem Panic mit Fehlerbild aktiv, deshalb auch ins Journal sehen
+healthy() {
+    local id log
+    [[ $(systemctl show tiny-dfr -p ActiveState --value) == active ]] || return 1
+    [[ $(systemctl show tiny-dfr -p NRestarts --value) == 0 ]] || return 1
+    id=$(systemctl show tiny-dfr -p InvocationID --value)
+    log=$(journalctl -q --no-pager -o cat "_SYSTEMD_INVOCATION_ID=$id" 2>/dev/null) || true
+    [[ $log != *"panicked at"* ]]
+}
+
+# Läuft bei jedem Ende des Helpers, das nicht "behalten" heißt
+revert_test() {
+    local rc=$?
+    trap - EXIT
+    trap '' INT TERM HUP
+    set +e
+    remove_test
+    restart_dfr
+    sleep 1
+    if healthy; then
+        systemctl stop "$WATCHDOG.timer" 2>/dev/null
+    else
+        echo "tiny-dfr läuft mit dem alten Layout nicht" >&2
+        rc=8
+    fi
+    exit "$rc"
+}
+
+if [[ $MODE == test-revert ]]; then
+    remove_test
+    restart_dfr
+    systemctl stop "$WATCHDOG.timer" 2>/dev/null || true
+    exit 0
+fi
+
+if [[ $MODE == test ]]; then
+    mkdir -p "$RUN"
+    exec 9>"$RUN/lock"
+    flock -n 9 || { echo "Es läuft schon ein Test" >&2; exit 6; }
+    install -m 0644 -o root -g root "$SRC/config.toml" "$RUN/config.toml"
+    validate "$RUN/config.toml"
+
+    # Ohne eigene config.toml liest tiny-dfr nur die mitgelieferte
+    TARGET=$DEST/config.toml
+    [[ -f $TARGET ]] || TARGET=/usr/share/tiny-dfr/config.toml
+
+    # Setzt auch dann zurück, wenn dieser Helper abgeschossen wird
+    systemctl stop "$WATCHDOG.timer" 2>/dev/null || true
+    systemd-run --quiet --collect --unit="$WATCHDOG" --on-active=$((TEST_SECONDS + 20)) \
+        --timer-property=AccuracySec=1s "$(realpath "$0")" test-revert 9>&-
+
+    trap '' PIPE    # App weg: weiterlaufen und zurücksetzen
+    STOP=0          # exit direkt im Trap lässt bash abstürzen, wenn read gerade wartet
+    trap 'STOP=1' INT TERM HUP
+    trap revert_test EXIT
+    mkdir -p "${DROPIN%/*}"
+    printf '[Service]\nBindReadOnlyPaths=%s:%s\n' "$RUN/config.toml" "$TARGET" > "$DROPIN"
+    systemctl daemon-reload
+    restart_dfr
+    sleep 1
+
+    END=$((SECONDS + TEST_SECONDS))
+    while true; do
+        healthy || { echo "tiny-dfr stürzt mit diesem Layout ab" >&2; exit 7; }
+        LEFT=$((END - SECONDS))
+        ((LEFT > 0 && !STOP)) || exit 10
+        echo "LEFT $LEFT" 2>/dev/null || true
+        RC=0
+        read -r -t 1 ANSWER || RC=$?
+        ((RC > 128)) && continue                    # Sekunde um, keine Antwort
+        [[ $RC -eq 0 && $ANSWER == keep ]] || exit 10   # Zurücksetzen oder App beendet
+        break
+    done
+
+    # Behalten: erst dauerhaft schreiben, dann den Test abräumen
+    mkdir -p "$DEST" "$BACKUP"
+    if [[ -e $DEST/config.toml ]]; then cp -a "$DEST/config.toml" "$BACKUP/config.toml.$TS"; fi
+    install -m 0644 -o root -g root "$RUN/config.toml" "$DEST/config.toml"
+    trap - EXIT
+    trap '' INT TERM HUP
+    remove_test
+    restart_dfr
+    systemctl stop "$WATCHDOG.timer" 2>/dev/null || true
+    exit 0
+fi
+
 if [[ $MODE == restore ]]; then
     # Format: <name>.<YYYYmmdd-HHMMSS>, name nur svg oder config.toml
     [[ $ARG =~ ^([A-Za-z0-9_-]+\.(svg|png)|config\.toml)\.[0-9]{8}-[0-9]{6}$ ]] \
@@ -40,7 +149,7 @@ if [[ $MODE == restore ]]; then
     [[ -e $DEST/$TARGET ]] && cp -a "$DEST/$TARGET" "$BACKUP/$TARGET.$TS"
     install -m 0644 -o root -g root "$BACKUP/$ARG" "$DEST/$TARGET"
     echo "wiederhergestellt: $DEST/$TARGET"
-    systemctl restart tiny-dfr
+    restart_dfr
     exit 0
 fi
 
@@ -73,7 +182,7 @@ if [[ $MODE == rename || $MODE == delete ]]; then
     fi
     rm -f "$DEST/$ARG"
     echo "$MODE: $DEST/$ARG${NEW:+ -> $NEW}"
-    systemctl restart tiny-dfr
+    restart_dfr
     exit 0
 fi
 
@@ -102,4 +211,4 @@ if [[ -f $SRC/config.toml ]]; then
     echo "installiert: $DEST/config.toml"
 fi
 
-systemctl restart tiny-dfr
+restart_dfr

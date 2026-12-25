@@ -146,6 +146,17 @@ EN = {
     "config.toml ungültig – nichts geändert: ": "config.toml invalid – nothing changed: ",
     "Als {} exportieren…": "Export as {}…",
     "Icon exportieren": "Export icon",
+    "10 s testen": "Test for 10 s",
+    "Zeigt das Layout 10 Sekunden auf der Touch Bar": "Shows the layout on the Touch Bar for 10 seconds",
+    "Layout behalten?": "Keep this layout?",
+    "Zurücksetzen": "Revert",
+    "Behalten": "Keep",
+    "Das alte Layout kommt in {} s automatisch zurück.": "The old layout comes back automatically in {} s.",
+    "Test beendet, altes Layout ist wieder aktiv": "Test ended, the old layout is active again",
+    "tiny-dfr stürzt mit diesem Layout ab, altes Layout ist wieder aktiv":
+        "tiny-dfr crashes with this layout, the old layout is active again",
+    "tiny-dfr läuft nicht, bitte den Mac neu starten": "tiny-dfr is not running, please reboot the Mac",
+    "Es läuft schon ein Test": "A test is already running",
 }
 
 

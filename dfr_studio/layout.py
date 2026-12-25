@@ -7,6 +7,7 @@ import json
 import re
 import subprocess
 import tempfile
+import threading
 import tomllib
 from pathlib import Path
 
@@ -232,6 +233,10 @@ class LayoutDialog(Adw.Dialog):
                                    css_classes=["suggested-action"])
         self.save_btn.connect("clicked", self._save)
         hb.pack_start(self.save_btn)
+        self.test_btn = Gtk.Button(label=tr("10 s testen"),
+                                   tooltip_text=tr("Zeigt das Layout 10 Sekunden auf der Touch Bar"))
+        self.test_btn.connect("clicked", self._test)
+        hb.pack_end(self.test_btn)
         stack = Adw.ViewStack()
         hb.set_title_widget(Adw.ViewSwitcher(stack=stack, policy=Adw.ViewSwitcherPolicy.WIDE))
 
@@ -241,6 +246,7 @@ class LayoutDialog(Adw.Dialog):
             self.text, self.layers = load()
         except (OSError, tomllib.TOMLDecodeError) as e:
             self.save_btn.set_sensitive(False)
+            self.test_btn.set_sensitive(False)
             tv.set_content(Adw.StatusPage(icon_name="dialog-error-symbolic",
                                           title=tr("config.toml nicht lesbar"),
                                           description=GLib.markup_escape_text(str(e))))
@@ -321,23 +327,112 @@ class LayoutDialog(Adw.Dialog):
             self._fill(name)
         KeyDialog({"Text": "", "Action": ""}, done).present(self)
 
-    def _save(self, _b):
+    def _render(self):
+        """Neuer config.toml-Text oder None; Fehler werden angezeigt."""
         for name, label, _i in LAYERS:
             if not self.layers[name]:
-                return self.notify(tr("Ebene ist leer: ") + tr(label))
+                self.notify(tr("Ebene ist leer: ") + tr(label))
+                return None
         try:
-            text = render(self.text, self.layers)
+            return render(self.text, self.layers)
         except (ValueError, TypeError, tomllib.TOMLDecodeError) as e:
-            return self.notify(tr("Fehler: ") + str(e)[:160])
+            self.notify(tr("Fehler: ") + str(e)[:160])
+            return None
+
+    def _saved(self, text):
+        self.text = text
+        self.close()
+        self.win.refresh_gallery()
+        self.win.notify(tr("Layout gespeichert, tiny-dfr neu gestartet"))
+
+    # ---------- Testmodus ----------
+    # Der Helper zählt und setzt selbst zurück. Endet die App, schließt sich
+    # seine stdin und er stellt das alte Layout sofort wieder her.
+    def _test(self, _b):
+        text = self._render()
+        if text is None:
+            return
+        self._set_testing(True)
+        self.test_dlg = None
+        threading.Thread(target=self._test_worker, args=(text,), daemon=True).start()
+
+    def _set_testing(self, on):
+        self.set_can_close(not on)
+        self.save_btn.set_sensitive(not on)
+        self.test_btn.set_sensitive(not on)
+
+    def _test_worker(self, text):
+        try:
+            with tempfile.TemporaryDirectory(prefix="dfr-") as td:
+                Path(td, "config.toml").write_text(text)
+                with subprocess.Popen(["pkexec", HELPER, "test", td], text=True,
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                      stderr=subprocess.STDOUT) as p:
+                    msg = ""
+                    for line in p.stdout:
+                        if line.startswith("LEFT "):
+                            GLib.idle_add(self._test_tick, p, int(line[5:]))
+                        else:
+                            msg = line.strip()
+                    rc = p.wait()
+        except OSError as e:
+            rc, msg = 1, str(e)
+        GLib.idle_add(self._test_done, rc, msg, text)
+
+    def _test_tick(self, proc, left):
+        if self.test_dlg is None:
+            dlg = Adw.AlertDialog(heading=tr("Layout behalten?"))
+            dlg.add_response("revert", tr("Zurücksetzen"))
+            dlg.add_response("keep", tr("Behalten"))
+            dlg.set_response_appearance("keep", Adw.ResponseAppearance.SUGGESTED)
+            dlg.set_close_response("revert")
+            dlg.connect("response", self._test_answer, proc)
+            self.test_dlg = dlg
+            dlg.present(self)
+        self.test_dlg.set_body(
+            tr("Das alte Layout kommt in {} s automatisch zurück.").format(left))
+        return False
+
+    @staticmethod
+    def _test_answer(_d, response, proc):
+        try:
+            proc.stdin.write(response + "\n")
+            proc.stdin.flush()
+        except (OSError, ValueError):
+            pass    # Helper ist schon fertig, _test_done meldet das Ergebnis
+
+    def _test_done(self, rc, msg, text):
+        self._set_testing(False)
+        if self.test_dlg is not None:
+            self.test_dlg.force_close()
+        if rc == 0:
+            self._saved(text)
+        elif rc == 10:
+            self.notify(tr("Test beendet, altes Layout ist wieder aktiv"))
+        elif rc == 7:
+            self.notify(tr("tiny-dfr stürzt mit diesem Layout ab, altes Layout ist wieder aktiv"))
+        elif rc == 8:
+            self.notify(tr("tiny-dfr läuft nicht, bitte den Mac neu starten"))
+        elif rc == 6:
+            self.notify(tr("Es läuft schon ein Test"))
+        elif rc == 3:
+            self.notify(tr("config.toml ungültig – nichts installiert: ") + msg[:160])
+        elif rc in (126, 127):
+            self.notify(tr("Abgebrochen"))
+        else:
+            self.notify(tr("Fehler: ") + msg[:160])
+        return False
+
+    def _save(self, _b):
+        text = self._render()
+        if text is None:
+            return
         td = tempfile.mkdtemp(prefix="dfr-")
         Path(td, "config.toml").write_text(text)
         r = subprocess.run(["pkexec", HELPER, "install", td],
                            capture_output=True, text=True)
         if r.returncode == 0:
-            self.text = text
-            self.close()
-            self.win.refresh_gallery()
-            self.win.notify(tr("Layout gespeichert, tiny-dfr neu gestartet"))
+            self._saved(text)
         elif r.returncode == 3:
             self.notify(tr("config.toml ungültig – nichts installiert: ") + r.stderr.strip()[:160])
         elif r.returncode in (126, 127):

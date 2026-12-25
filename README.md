@@ -10,6 +10,7 @@ Create icons and edit the layout of the Touch Bar on MacBooks running Linux. A G
 - **Drag & drop, Ctrl+V, several files**: drop images into the window or paste them; several images become one SVG each in a folder of your choice
 - **Text/Glyph → SVG**: letters, symbols and Nerd Font glyphs, by character, code or name search
 - **Layout editor**: edit both key lists (Primary and Media), reorder, add, change or remove keys. Comments and all other settings in `config.toml` are preserved
+- **Test mode**: try a layout on the real Touch Bar for 10 seconds. Unless you click “Keep”, the old one comes back by itself
 - **Gallery**: browse all installed icons, search and filter by used/unused, rename (the layout follows), export or delete
 - **One-click install**: writes the SVG to `/etc/tiny-dfr` and restarts tiny-dfr
 - **Backups**: every write creates a backup; restore any of them from the menu
@@ -64,12 +65,13 @@ Uninstall: `sudo dnf remove dfr-creator` (package) or `./uninstall.sh` (from sou
 
 1. Choose **Image → SVG** or **Text/Glyph → SVG**, set the size and check the live preview.
 2. Enter an icon name and click **Save as…** or **Install to /etc/tiny-dfr**.
-3. Use the **Layout editor** (menu) to put the icon on a key, then **Save & install**.
+3. Use the **Layout editor** (menu) to put the icon on a key, optionally try it with **Test for 10 s**, then **Save & install**.
 4. Click **Restart tiny-dfr** to apply the changes.
 
 ## Troubleshooting
 
 - **Touch Bar broken or empty after a change:** menu → *Restore backups…* and pick the last working one. A backup is only restored if its `config.toml` is valid.
+- **Touch Bar not right after a test:** run `sudo /usr/libexec/dfr-studio-helper test-revert` (`/usr/local/libexec/…` when installed from source) or reboot. The test only changes `/etc/tiny-dfr` after “Keep”.
 - **Backups are located in** `/etc/tiny-dfr/backup`.
 
 ## Security
