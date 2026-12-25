@@ -1,5 +1,5 @@
 Name:           dfr-creator
-Version:        0.5.0
+Version:        0.6.0
 Release:        1%{?dist}
 Summary:        Create Touch Bar icons for tiny-dfr
 
@@ -66,6 +66,10 @@ desktop-file-install --dir=%{buildroot}%{_datadir}/applications data/dfr-creator
 %{_datadir}/icons/hicolor/scalable/apps/dfr-creator.svg
 
 %changelog
+* Fri Dec 25 2026 mordu <306886038+mordu646@users.noreply.github.com> - 0.6.0-1
+- Add test mode: try a layout on the Touch Bar for 10 seconds before keeping it
+- Move the layout editor into its own tab
+
 * Fri Dec 25 2026 mordu <306886038+mordu646@users.noreply.github.com> - 0.5.0-1
 - Add icon gallery: search, rename, export and delete installed icons
 
