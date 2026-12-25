@@ -65,7 +65,7 @@ Uninstall: `sudo dnf remove dfr-creator` (package) or `./uninstall.sh` (from sou
 
 1. Choose **Image → SVG** or **Text/Glyph → SVG**, set the size and check the live preview.
 2. Enter an icon name and click **Save as…** or **Install to /etc/tiny-dfr**.
-3. Use the **Layout editor** (menu) to put the icon on a key, optionally try it with **Test for 10 s**, then **Save & install**.
+3. Use the **Layout** tab to put the icon on a key, optionally try it with **Test for 10 s**, then **Save & install**.
 4. Click **Restart tiny-dfr** to apply the changes.
 
 ## Troubleshooting

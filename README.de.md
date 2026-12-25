@@ -65,7 +65,7 @@ Deinstallation: `sudo dnf remove dfr-creator` (Paket) oder `./uninstall.sh` (Que
 
 1. **Bild → SVG** oder **Text/Glyph → SVG** wählen, Größe einstellen, Vorschau prüfen.
 2. Icon-Namen eingeben und **Speichern unter…** oder **In /etc/tiny-dfr installieren** klicken.
-3. Im **Layout-Editor** (Menü) das Icon einer Taste zuweisen, bei Bedarf mit **10 s testen** ausprobieren, dann **Speichern & installieren**.
+3. Im Reiter **Layout** das Icon einer Taste zuweisen, bei Bedarf mit **10 s testen** ausprobieren, dann **Speichern & installieren**.
 4. Mit **tiny-dfr neu starten** übernehmen.
 
 ## Fehlerbehebung

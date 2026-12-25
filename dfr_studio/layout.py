@@ -41,6 +41,17 @@ def icon_exists(name):
     return any((d / f"{name}.{ext}").exists() for d in ICON_DIRS for ext in ("svg", "png"))
 
 
+def uses_icon(entry, name):
+    # Mit Theme sucht tiny-dfr im Icon-Theme, nicht in /etc/tiny-dfr
+    return entry.get("Icon") == name and "Theme" not in entry
+
+
+def swap_icon(keys, name, field, value):
+    """Tastenliste mit {field: value} statt Icon = name."""
+    return [{(field if k == "Icon" else k): (value if k == "Icon" else v) for k, v in e.items()}
+            if uses_icon(e, name) else e for e in keys]
+
+
 def _val(v):
     if isinstance(v, bool):
         return "true" if v else "false"
@@ -219,60 +230,103 @@ class KeyDialog(Adw.Dialog):
         self.close()
 
 
-# ---------- Dialog: Layout ----------
+# ---------- Reiter: Layout ----------
 
-class LayoutDialog(Adw.Dialog):
+class LayoutPage:
+    """`page` ist der Inhalt des Reiters. Änderungen gelten erst nach dem Speichern."""
+
     def __init__(self, win):
-        super().__init__(title=tr("Touch-Bar-Layout"), content_width=580, content_height=640)
         self.win = win
+        self.text = None        # Stand auf der Platte, None: noch nicht oder nicht lesbar
+        self.saved = {}         # Ebenen auf der Platte
+        self.layers = {}        # Ebenen mit den Änderungen aus dem Editor
         self.lists = {}
-        self.toasts = Adw.ToastOverlay()
+        self.testing = False
+        self.page = self._page()
 
-        hb = Adw.HeaderBar()
-        self.save_btn = Gtk.Button(label=tr("Speichern & installieren"),
-                                   css_classes=["suggested-action"])
-        self.save_btn.connect("clicked", self._save)
-        hb.pack_start(self.save_btn)
+    @property
+    def dirty(self):
+        return self.layers != self.saved
+
+    def _page(self):
+        self.stack = Gtk.Stack(vexpand=True)
+        for name, label, _icon in LAYERS:
+            lb = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE,
+                             css_classes=["boxed-list"])
+            add = Gtk.Button(label=tr("Taste hinzufügen"), halign=Gtk.Align.CENTER,
+                             css_classes=["pill"])
+            add.connect("clicked", self._add, name)
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
+                          margin_top=3, margin_bottom=12, margin_start=12, margin_end=12)
+            box.append(lb)
+            box.append(add)
+            self.stack.add_titled(Gtk.ScrolledWindow(
+                child=Adw.Clamp(child=box, maximum_size=760),
+                hscrollbar_policy=Gtk.PolicyType.NEVER), name, tr(label))
+            self.lists[name] = lb
+
+        self.discard_btn = Gtk.Button(icon_name="edit-undo-symbolic",
+                                      tooltip_text=tr("Änderungen verwerfen"))
+        self.discard_btn.connect("clicked", self._discard)
         self.test_btn = Gtk.Button(label=tr("10 s testen"),
                                    tooltip_text=tr("Zeigt das Layout 10 Sekunden auf der Touch Bar"))
         self.test_btn.connect("clicked", self._test)
-        hb.pack_end(self.test_btn)
-        stack = Adw.ViewStack()
-        hb.set_title_widget(Adw.ViewSwitcher(stack=stack, policy=Adw.ViewSwitcherPolicy.WIDE))
+        self.save_btn = Gtk.Button(label=tr("Speichern & installieren"),
+                                   css_classes=["suggested-action"])
+        self.save_btn.connect("clicked", self._save)
+        top = Gtk.Box(spacing=12, margin_start=12, margin_end=12)
+        top.append(Gtk.StackSwitcher(stack=self.stack, hexpand=True, halign=Gtk.Align.START))
+        for b in (self.discard_btn, self.test_btn, self.save_btn):
+            top.append(b)
 
-        tv = Adw.ToolbarView()
-        tv.add_top_bar(hb)
+        self.editor = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.editor.append(Adw.Clamp(child=top, maximum_size=760))
+        self.editor.append(self.stack)
+        self.error = Adw.StatusPage(icon_name="dialog-error-symbolic",
+                                    title=tr("config.toml nicht lesbar"))
+        self.view = Gtk.Stack(hexpand=True)
+        self.view.add_named(self.editor, "editor")
+        self.view.add_named(self.error, "error")
+        return self.view
+
+    # ---------- Laden ----------
+    def refresh(self):
+        """config.toml neu einlesen; ungespeicherte Änderungen bleiben erhalten."""
+        if self.testing:
+            return
         try:
-            self.text, self.layers = load()
-        except (OSError, tomllib.TOMLDecodeError) as e:
-            self.save_btn.set_sensitive(False)
-            self.test_btn.set_sensitive(False)
-            tv.set_content(Adw.StatusPage(icon_name="dialog-error-symbolic",
-                                          title=tr("config.toml nicht lesbar"),
-                                          description=GLib.markup_escape_text(str(e))))
-        else:
-            for name, label, icon in LAYERS:
-                lb = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE,
-                                 css_classes=["boxed-list"])
-                add = Gtk.Button(label=tr("Taste hinzufügen"), halign=Gtk.Align.CENTER,
-                                 css_classes=["pill"])
-                add.connect("clicked", self._add, name)
-                box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
-                              margin_top=12, margin_bottom=12,
-                              margin_start=12, margin_end=12)
-                box.append(lb)
-                box.append(add)
-                sw = Gtk.ScrolledWindow(vexpand=True)
-                sw.set_child(box)
-                stack.add_titled_with_icon(sw, name, tr(label), icon)
-                self.lists[name] = lb
-                self._fill(name)
-            tv.set_content(stack)
-        self.toasts.set_child(tv)
-        self.set_child(self.toasts)
+            text, saved = load()
+        except (OSError, ValueError) as e:
+            self.error.set_description(GLib.markup_escape_text(str(e)))
+            self.view.set_visible_child_name("error")
+            return
+        self.view.set_visible_child_name("editor")
+        # Nur Ebenen behalten, die hier geändert wurden, der Rest kommt von der Platte
+        self.layers = {n: self.layers[n] if self.layers.get(n) != self.saved.get(n)
+                       else [dict(e) for e in saved[n]] for n in saved}
+        self.text, self.saved = text, saved
+        self._fill_all()
 
-    def notify(self, msg):
-        self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(msg), timeout=4))
+    def icon_replaced(self, name, field, value):
+        """Galerie hat ein Icon umbenannt oder gelöscht: ungespeicherte Tasten nachziehen."""
+        self.layers = {n: swap_icon(keys, name, field, value) for n, keys in self.layers.items()}
+        self.saved = {n: swap_icon(keys, name, field, value) for n, keys in self.saved.items()}
+
+    def take_over(self, other):
+        """Stand eines anderen Fensters übernehmen (Sprachwechsel)."""
+        self.text, self.saved, self.layers = other.text, other.saved, other.layers
+
+    def _discard(self, _b):
+        self.layers = {n: [dict(e) for e in keys] for n, keys in self.saved.items()}
+        self.refresh()
+
+    def _fill_all(self):
+        for name in self.lists:
+            self._fill(name)
+
+    def _update_buttons(self):
+        self.save_btn.set_sensitive(self.dirty)
+        self.discard_btn.set_sensitive(self.dirty)
 
     @staticmethod
     def _btn(icon, tip, cb, *args, sensitive=True):
@@ -282,6 +336,7 @@ class LayoutDialog(Adw.Dialog):
         return b
 
     def _fill(self, name):
+        self._update_buttons()
         lb, keys = self.lists[name], self.layers[name]
         lb.remove_all()
         for i, e in enumerate(keys):
@@ -319,30 +374,29 @@ class LayoutDialog(Adw.Dialog):
         def done(e):
             self.layers[name][i] = e
             self._fill(name)
-        KeyDialog(self.layers[name][i], done).present(self)
+        KeyDialog(self.layers[name][i], done).present(self.win)
 
     def _add(self, _b, name):
         def done(e):
             self.layers[name].append(e)
             self._fill(name)
-        KeyDialog({"Text": "", "Action": ""}, done).present(self)
+        KeyDialog({"Text": "", "Action": ""}, done).present(self.win)
 
     def _render(self):
         """Neuer config.toml-Text oder None; Fehler werden angezeigt."""
         for name, label, _i in LAYERS:
             if not self.layers[name]:
-                self.notify(tr("Ebene ist leer: ") + tr(label))
+                self.win.notify(tr("Ebene ist leer: ") + tr(label))
                 return None
         try:
             return render(self.text, self.layers)
         except (ValueError, TypeError, tomllib.TOMLDecodeError) as e:
-            self.notify(tr("Fehler: ") + str(e)[:160])
+            self.win.notify(tr("Fehler: ") + str(e)[:160])
             return None
 
     def _saved(self, text):
-        self.text = text
-        self.close()
-        self.win.refresh_gallery()
+        self.saved = self.layers
+        self.refresh()
         self.win.notify(tr("Layout gespeichert, tiny-dfr neu gestartet"))
 
     # ---------- Testmodus ----------
@@ -357,9 +411,8 @@ class LayoutDialog(Adw.Dialog):
         threading.Thread(target=self._test_worker, args=(text,), daemon=True).start()
 
     def _set_testing(self, on):
-        self.set_can_close(not on)
-        self.save_btn.set_sensitive(not on)
-        self.test_btn.set_sensitive(not on)
+        self.testing = on
+        self.editor.set_sensitive(not on)
 
     def _test_worker(self, text):
         try:
@@ -388,7 +441,7 @@ class LayoutDialog(Adw.Dialog):
             dlg.set_close_response("revert")
             dlg.connect("response", self._test_answer, proc)
             self.test_dlg = dlg
-            dlg.present(self)
+            dlg.present(self.win)
         self.test_dlg.set_body(
             tr("Das alte Layout kommt in {} s automatisch zurück.").format(left))
         return False
@@ -408,19 +461,19 @@ class LayoutDialog(Adw.Dialog):
         if rc == 0:
             self._saved(text)
         elif rc == 10:
-            self.notify(tr("Test beendet, altes Layout ist wieder aktiv"))
+            self.win.notify(tr("Test beendet, altes Layout ist wieder aktiv"))
         elif rc == 7:
-            self.notify(tr("tiny-dfr stürzt mit diesem Layout ab, altes Layout ist wieder aktiv"))
+            self.win.notify(tr("tiny-dfr stürzt mit diesem Layout ab, altes Layout ist wieder aktiv"))
         elif rc == 8:
-            self.notify(tr("tiny-dfr läuft nicht, bitte den Mac neu starten"))
+            self.win.notify(tr("tiny-dfr läuft nicht, bitte den Mac neu starten"))
         elif rc == 6:
-            self.notify(tr("Es läuft schon ein Test"))
+            self.win.notify(tr("Es läuft schon ein Test"))
         elif rc == 3:
-            self.notify(tr("config.toml ungültig – nichts installiert: ") + msg[:160])
+            self.win.notify(tr("config.toml ungültig – nichts installiert: ") + msg[:160])
         elif rc in (126, 127):
-            self.notify(tr("Abgebrochen"))
+            self.win.notify(tr("Abgebrochen"))
         else:
-            self.notify(tr("Fehler: ") + msg[:160])
+            self.win.notify(tr("Fehler: ") + msg[:160])
         return False
 
     def _save(self, _b):
@@ -434,8 +487,8 @@ class LayoutDialog(Adw.Dialog):
         if r.returncode == 0:
             self._saved(text)
         elif r.returncode == 3:
-            self.notify(tr("config.toml ungültig – nichts installiert: ") + r.stderr.strip()[:160])
+            self.win.notify(tr("config.toml ungültig – nichts installiert: ") + r.stderr.strip()[:160])
         elif r.returncode in (126, 127):
-            self.notify(tr("Abgebrochen"))
+            self.win.notify(tr("Abgebrochen"))
         else:
-            self.notify(tr("Fehler: ") + r.stderr.strip()[:120])
+            self.win.notify(tr("Fehler: ") + r.stderr.strip()[:120])

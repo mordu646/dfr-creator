@@ -44,8 +44,10 @@ DE = [
 "• Exportieren: speichert eine Kopie der Datei\n"
 "• Löschen: Tasten, die das Icon noch nutzen, zeigen danach seinen Namen als Text\n\n"
 "Vor dem Umbenennen und Löschen entsteht ein Backup. Mitgelieferte Icons lassen sich nur exportieren."),
-("Layout testen",
-"„10 s testen“ im Layout-Editor zeigt das Layout 10 Sekunden lang auf der echten Touch Bar. "
+("Layout bearbeiten und testen",
+"Im Reiter Layout ordnest du die Tasten für Primär und Media an. "
+"„Speichern & installieren“ übernimmt die Änderungen.\n\n"
+"„10 s testen“ zeigt das Layout 10 Sekunden lang auf der echten Touch Bar. "
 "Mit „Behalten“ wird es gespeichert, sonst kommt das alte von selbst zurück. "
 "Deine config.toml bleibt während des Tests unverändert. "
 "Beim Wechsel kann die Touch Bar kurz dunkel werden."),
@@ -113,8 +115,10 @@ EN = [
 "• Export: saves a copy of the file\n"
 "• Delete: keys still using the icon show its name as text instead\n\n"
 "A backup is created before renaming or deleting. Shipped icons can only be exported."),
-("Testing a layout",
-"“Test for 10 s” in the layout editor shows the layout on the real Touch Bar for 10 seconds. "
+("Editing and testing the layout",
+"The Layout tab arranges the keys for Primary and Media. "
+"“Save & install” applies the changes.\n\n"
+"“Test for 10 s” shows the layout on the real Touch Bar for 10 seconds. "
 "“Keep” saves it, otherwise the old one comes back by itself. "
 "Your config.toml stays unchanged during the test. "
 "The Touch Bar may go dark briefly while switching."),

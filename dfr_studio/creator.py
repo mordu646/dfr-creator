@@ -20,6 +20,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .batch import convert_all, is_image, safe_name
 from .gallery import Gallery
+from .layout import LayoutPage
 from .paths import HELPER
 from .vectorize import raster_to_svg
 from . import i18n
@@ -172,7 +173,7 @@ class Win(Adw.ApplicationWindow):
         self.favs = load_favs()
 
         for name, cb in (("fonts", self.on_fonts), ("about", self.on_about), ("glyphs", self.on_glyphs), ("help", self.on_help),
-                         ("backups", self.on_backups), ("layout", self.on_layout)):
+                         ("backups", self.on_backups)):
             a = Gio.SimpleAction.new(name, None)
             a.connect("activate", cb)
             self.add_action(a)
@@ -181,7 +182,8 @@ class Win(Adw.ApplicationWindow):
         la.connect("activate", self.on_lang)
         self.add_action(la)
 
-        self.stack = Adw.ViewStack(hexpand=True)
+        # Nicht homogen: sonst zieht der breite Layout-Reiter das Fenster auf
+        self.stack = Adw.ViewStack(hexpand=True, hhomogeneous=False, vhomogeneous=False)
         self.stack.add_titled_with_icon(self._image_page(), "image",
                                         tr("Bild → SVG"), "image-x-generic-symbolic")
         self.stack.add_titled_with_icon(self._text_page(), "text",
@@ -189,12 +191,14 @@ class Win(Adw.ApplicationWindow):
         self.gallery = Gallery(self)
         self.stack.add_titled_with_icon(self.gallery.page, "gallery",
                                         tr("Galerie"), "view-grid-symbolic")
+        self.layout = LayoutPage(self)
+        self.stack.add_titled_with_icon(self.layout.page, "layout",
+                                        tr("Layout"), "input-keyboard-symbolic")
         self.stack.connect("notify::visible-child", self.on_tab)
 
         menu = Gio.Menu()
         menu.append(tr("Glyphen suchen…"), "win.glyphs")
         menu.append(tr("Schriften verwalten…"), "win.fonts")
-        menu.append(tr("Layout bearbeiten…"), "win.layout")
         menu.append(tr("Backups wiederherstellen…"), "win.backups")
         lm = Gio.Menu()
         lm.append("Deutsch", "win.lang::de")
@@ -250,6 +254,21 @@ class Win(Adw.ApplicationWindow):
             Gtk.ShortcutTrigger.parse_string("<Control>v"),
             Gtk.CallbackAction.new(self.on_paste)))
         self.add_controller(keys)
+
+        self.connect("close-request", self.on_close)
+
+    def on_close(self, *_):
+        """Vor dem Schließen nach ungespeicherten Layout-Änderungen fragen."""
+        if not self.layout.dirty:
+            return False
+        dlg = Adw.AlertDialog(heading=tr("Layout-Änderungen verwerfen?"),
+                              body=tr("Das geänderte Layout ist noch nicht gespeichert."))
+        dlg.add_response("cancel", tr("Abbrechen"))
+        dlg.add_response("ok", tr("Verwerfen"))
+        dlg.set_response_appearance("ok", Adw.ResponseAppearance.DESTRUCTIVE)
+        dlg.connect("response", lambda _d, r: self.destroy() if r == "ok" else None)
+        dlg.present(self)
+        return True
 
     # ---------- Seiten ----------
     def _image_page(self):
@@ -609,7 +628,9 @@ class Win(Adw.ApplicationWindow):
         if lang == i18n.LANG:
             return
         i18n.set_lang(lang)
-        Win(self.get_application()).present()
+        win = Win(self.get_application())
+        win.layout.take_over(self.layout)
+        win.present()
         self.destroy()
 
     # ---------- Logik ----------
@@ -620,15 +641,18 @@ class Win(Adw.ApplicationWindow):
         return safe_name(self.name.get_text())
 
     def on_tab(self, *_):
-        gallery = self.stack.get_visible_child_name() == "gallery"
-        self.side.set_visible_child_name("gallery" if gallery else "preview")
-        self.install_btn.set_visible(not gallery)
-        self.refresh_gallery()
+        tab = self.stack.get_visible_child_name()
+        self.side.set_visible(tab != "layout")
+        self.side.set_visible_child_name("gallery" if tab == "gallery" else "preview")
+        self.install_btn.set_visible(tab in ("image", "text"))
+        self.refresh_tab()
         self.schedule()
 
-    def refresh_gallery(self):
-        if self.stack.get_visible_child_name() == "gallery":
-            self.gallery.refresh()
+    def refresh_tab(self):
+        """Galerie und Layout zeigen den Stand von /etc/tiny-dfr."""
+        tab = self.stack.get_visible_child_name()
+        if tab in ("gallery", "layout"):
+            getattr(self, tab).refresh()
 
     def schedule(self, *_):
         if self._pending:
@@ -643,7 +667,7 @@ class Win(Adw.ApplicationWindow):
 
     def render(self):
         self._pending = 0
-        if self.stack.get_visible_child_name() == "gallery":
+        if self.stack.get_visible_child_name() not in ("image", "text"):
             return False
         try:
             if self.stack.get_visible_child_name() == "image":
@@ -861,7 +885,7 @@ class Win(Adw.ApplicationWindow):
                            capture_output=True, text=True)
         if r.returncode == 0:
             dlg.close()
-            self.refresh_gallery()
+            self.refresh_tab()
             self.notify(tr("Wiederhergestellt: ") + name)
         elif r.returncode == 3:
             self.notify(tr("config.toml ungültig – nichts wiederhergestellt: ") + r.stderr.strip()[:160])
@@ -890,11 +914,6 @@ class Win(Adw.ApplicationWindow):
         else:
             msg = tr("Fehler: ") + r.stderr.strip()[:120]
         self.notify(msg)
-
-
-    def on_layout(self, *_):
-        from .layout import LayoutDialog
-        LayoutDialog(self).present(self)
 
 
 class App(Adw.Application):
