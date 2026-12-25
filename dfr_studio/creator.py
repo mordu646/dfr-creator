@@ -26,7 +26,7 @@ from . import i18n
 from .i18n import tr
 from . import help as helptext
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 WIKI = "https://wiki.mordulab.bid"
 NERD = "JetBrainsMono Nerd Font"
 NERD_URL = "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip"
