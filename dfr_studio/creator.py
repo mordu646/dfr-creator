@@ -19,6 +19,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 from PIL import Image, ImageDraw, ImageFont
 
 from .batch import convert_all, is_image, safe_name
+from .gallery import Gallery
 from .paths import HELPER
 from .vectorize import raster_to_svg
 from . import i18n
@@ -34,7 +35,7 @@ GLYPH_URL = "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/master/glyph
 
 TINY_CFG = Path("/etc/tiny-dfr/config.toml")
 BACKUP_DIR = Path("/etc/tiny-dfr/backup")
-BACKUP_RE = re.compile(r"^((?:[A-Za-z0-9_-]+\.svg|config\.toml))\.(\d{8})-(\d{6})$")
+BACKUP_RE = re.compile(r"^((?:[A-Za-z0-9_-]+\.(?:svg|png)|config\.toml))\.(\d{8})-(\d{6})$")
 
 
 def check_config(path=TINY_CFG):
@@ -185,7 +186,10 @@ class Win(Adw.ApplicationWindow):
                                         tr("Bild → SVG"), "image-x-generic-symbolic")
         self.stack.add_titled_with_icon(self._text_page(), "text",
                                         tr("Text/Glyph → SVG"), "insert-text-symbolic")
-        self.stack.connect("notify::visible-child", self.schedule)
+        self.gallery = Gallery(self)
+        self.stack.add_titled_with_icon(self.gallery.page, "gallery",
+                                        tr("Galerie"), "view-grid-symbolic")
+        self.stack.connect("notify::visible-child", self.on_tab)
 
         menu = Gio.Menu()
         menu.append(tr("Glyphen suchen…"), "win.glyphs")
@@ -211,7 +215,10 @@ class Win(Adw.ApplicationWindow):
         body = Gtk.Box(spacing=24, margin_top=18, margin_bottom=18,
                        margin_start=18, margin_end=18)
         body.append(self.stack)
-        body.append(self._preview_box())
+        self.side = Gtk.Stack()     # rechts: Vorschau oder Details der Galerie
+        self.side.add_named(self._preview_box(), "preview")
+        self.side.add_named(self.gallery.details, "gallery")
+        body.append(self.side)
 
         self.toast = Adw.ToastOverlay(child=body)
         tv = Adw.ToolbarView(content=self.toast)
@@ -226,6 +233,8 @@ class Win(Adw.ApplicationWindow):
             b = Gtk.Button(label=label)
             b.connect("clicked", cb)
             bar.append(b)
+            if cb == self.on_install:
+                self.install_btn = b
         tv.add_bottom_bar(bar)
         tv.set_bottom_bar_style(Adw.ToolbarStyle.RAISED)
         self.set_content(tv)
@@ -610,6 +619,17 @@ class Win(Adw.ApplicationWindow):
     def icon_name(self):
         return safe_name(self.name.get_text())
 
+    def on_tab(self, *_):
+        gallery = self.stack.get_visible_child_name() == "gallery"
+        self.side.set_visible_child_name("gallery" if gallery else "preview")
+        self.install_btn.set_visible(not gallery)
+        self.refresh_gallery()
+        self.schedule()
+
+    def refresh_gallery(self):
+        if self.stack.get_visible_child_name() == "gallery":
+            self.gallery.refresh()
+
     def schedule(self, *_):
         if self._pending:
             GLib.source_remove(self._pending)
@@ -623,6 +643,8 @@ class Win(Adw.ApplicationWindow):
 
     def render(self):
         self._pending = 0
+        if self.stack.get_visible_child_name() == "gallery":
+            return False
         try:
             if self.stack.get_visible_child_name() == "image":
                 if not self.src:
@@ -839,6 +861,7 @@ class Win(Adw.ApplicationWindow):
                            capture_output=True, text=True)
         if r.returncode == 0:
             dlg.close()
+            self.refresh_gallery()
             self.notify(tr("Wiederhergestellt: ") + name)
         elif r.returncode == 3:
             self.notify(tr("config.toml ungültig – nichts wiederhergestellt: ") + r.stderr.strip()[:160])

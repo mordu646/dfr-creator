@@ -142,7 +142,7 @@ def _span(text, name):
 def render(text, layers):
     orig = tomllib.loads(text)
     for name, *_ in LAYERS:
-        if orig.get(name) == layers[name]:
+        if orig.get(name, []) == layers[name]:
             continue
         sp = _span(text, name)
         if sp:
@@ -153,7 +153,7 @@ def render(text, layers):
             text = text.rstrip("\n") + "\n\n" + dump_keys(name, layers[name]) + "\n"
     data = tomllib.loads(text)
     for name, *_ in LAYERS:
-        if data.get(name) != layers[name]:
+        if data.get(name, []) != layers[name]:
             raise ValueError(f"{name}: Prüfung nach dem Schreiben fehlgeschlagen")
     return text
 
@@ -336,6 +336,7 @@ class LayoutDialog(Adw.Dialog):
         if r.returncode == 0:
             self.text = text
             self.close()
+            self.win.refresh_gallery()
             self.win.notify(tr("Layout gespeichert, tiny-dfr neu gestartet"))
         elif r.returncode == 3:
             self.notify(tr("config.toml ungültig – nichts installiert: ") + r.stderr.strip()[:160])

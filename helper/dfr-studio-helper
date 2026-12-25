@@ -1,12 +1,17 @@
 #!/usr/bin/bash
 # dfr-studio-helper install <staging_dir>
+# dfr-studio-helper restore <backup-name>
+# dfr-studio-helper rename <alt> <neu> [<staging_dir mit config.toml>]
+# dfr-studio-helper delete <icon> [<staging_dir mit config.toml>]
 set -euo pipefail
 
 DEST=/etc/tiny-dfr
 BACKUP=$DEST/backup
 [[ $EUID -eq 0 ]] || { echo "Muss als root laufen" >&2; exit 1; }
-[[ $# -eq 2 && ( $1 == install && -d $2 || $1 == restore ) ]] || {
-    echo "Usage: $0 install <dir> | restore <backup-name>" >&2; exit 1; }
+[[ $# -eq 2 && ( $1 == install && -d $2 || $1 == restore || $1 == delete ) \
+   || $# -eq 3 && ( $1 == rename || $1 == delete && -d $3 ) \
+   || $# -eq 4 && $1 == rename && -d $4 ]] || {
+    echo "Usage: $0 install <dir> | restore <backup-name> | rename <old> <new> [<dir>] | delete <icon> [<dir>]" >&2; exit 1; }
 MODE=$1
 ARG=$2
 SRC=$ARG
@@ -26,7 +31,7 @@ PY
 
 if [[ $MODE == restore ]]; then
     # Format: <name>.<YYYYmmdd-HHMMSS>, name nur svg oder config.toml
-    [[ $ARG =~ ^([A-Za-z0-9_-]+\.svg|config\.toml)\.[0-9]{8}-[0-9]{6}$ ]] \
+    [[ $ARG =~ ^([A-Za-z0-9_-]+\.(svg|png)|config\.toml)\.[0-9]{8}-[0-9]{6}$ ]] \
         || { echo "Ungültiger Backup-Name: $ARG" >&2; exit 2; }
     TARGET=${BASH_REMATCH[1]}
     [[ -f $BACKUP/$ARG && ! -L $BACKUP/$ARG ]] \
@@ -35,6 +40,39 @@ if [[ $MODE == restore ]]; then
     [[ -e $DEST/$TARGET ]] && cp -a "$DEST/$TARGET" "$BACKUP/$TARGET.$TS"
     install -m 0644 -o root -g root "$BACKUP/$ARG" "$DEST/$TARGET"
     echo "wiederhergestellt: $DEST/$TARGET"
+    systemctl restart tiny-dfr
+    exit 0
+fi
+
+backup() { [[ -e $DEST/$1 ]] && cp -a "$DEST/$1" "$BACKUP/$1.$TS" || true; }
+
+if [[ $MODE == rename || $MODE == delete ]]; then
+    icon_re='^[A-Za-z0-9_-]+\.(svg|png)$'
+    if [[ $MODE == rename ]]; then NEW=$3 STAGE=${4:-}; else NEW='' STAGE=${3:-}; fi
+    [[ $ARG =~ $icon_re ]] || { echo "Ungültiger Name: $ARG" >&2; exit 2; }
+    [[ -f $DEST/$ARG && ! -L $DEST/$ARG ]] || { echo "Icon nicht gefunden: $ARG" >&2; exit 4; }
+    if [[ $MODE == rename ]]; then
+        [[ $NEW =~ $icon_re && ${NEW##*.} == "${ARG##*.}" ]] \
+            || { echo "Ungültiger Name: $NEW" >&2; exit 2; }
+        [[ ! -e $DEST/$NEW && ! -L $DEST/$NEW ]] \
+            || { echo "Name schon vergeben: $NEW" >&2; exit 5; }
+    fi
+    if [[ -n $STAGE ]]; then
+        validate "$STAGE/config.toml"
+    elif [[ -f $DEST/config.toml ]]; then
+        validate "$DEST/config.toml"
+    fi
+
+    # Altes Icon zuletzt entfernen: bricht etwas ab, zeigt das Layout nie ins Leere
+    mkdir -p "$BACKUP"
+    cp -a "$DEST/$ARG" "$BACKUP/$ARG.$TS"
+    if [[ $MODE == rename ]]; then cp -a "$DEST/$ARG" "$DEST/$NEW"; fi
+    if [[ -n $STAGE ]]; then
+        backup config.toml
+        install -m 0644 -o root -g root "$STAGE/config.toml" "$DEST/config.toml"
+    fi
+    rm -f "$DEST/$ARG"
+    echo "$MODE: $DEST/$ARG${NEW:+ -> $NEW}"
     systemctl restart tiny-dfr
     exit 0
 fi
@@ -50,7 +88,6 @@ done
 
 # 2. Installieren
 mkdir -p "$DEST" "$BACKUP"
-backup() { [[ -e $DEST/$1 ]] && cp -a "$DEST/$1" "$BACKUP/$1.$TS" || true; }
 
 for f in "$SRC"/*.svg; do
     n=$(basename "$f")
