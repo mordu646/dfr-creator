@@ -37,6 +37,13 @@ DE = [
 "Ein Klick übernimmt das Symbol. Über ⬇ lädt die App bei Bedarf "
 "JetBrainsMono Nerd Font herunter.\n\n"
 "Mit + (Strg+F) legst du fest, welche Systemschriften im Dropdown erscheinen."),
+("Galerie",
+"Zeigt alle Icons, die tiny-dfr findet: deine aus /etc/tiny-dfr und die mitgelieferten. "
+"Mit Suche und Filter findest du, was im Layout steckt und was unbenutzt ist.\n\n"
+"• Umbenennen: passt das Layout automatisch mit an\n"
+"• Exportieren: speichert eine Kopie der Datei\n"
+"• Löschen: Tasten, die das Icon noch nutzen, zeigen danach seinen Namen als Text\n\n"
+"Vor dem Umbenennen und Löschen entsteht ein Backup. Mitgelieferte Icons lassen sich nur exportieren."),
 ("Icon in die Touch Bar eintragen",
 "In /etc/tiny-dfr/config.toml steht das Icon ohne .svg, z. B.:\n\n"
 "PrimaryLayerKeys = [\n"
@@ -94,6 +101,13 @@ EN = [
 "“Search glyphs” (Ctrl+G) searches all Nerd Font symbols by name. "
 "One click picks a symbol. If needed, ⬇ downloads JetBrainsMono Nerd Font.\n\n"
 "+ (Ctrl+F) chooses which system fonts appear in the dropdown."),
+("Gallery",
+"Shows every icon tiny-dfr can find: yours from /etc/tiny-dfr and the ones it ships with. "
+"Search and filters show what is in the layout and what is unused.\n\n"
+"• Rename: updates the layout automatically\n"
+"• Export: saves a copy of the file\n"
+"• Delete: keys still using the icon show its name as text instead\n\n"
+"A backup is created before renaming or deleting. Shipped icons can only be exported."),
 ("Adding the icon to the Touch Bar",
 "In /etc/tiny-dfr/config.toml the icon is referenced without .svg, e.g.:\n\n"
 "PrimaryLayerKeys = [\n"

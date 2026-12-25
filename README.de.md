@@ -10,6 +10,7 @@ Icons erstellen und das Layout der Touch Bar auf MacBooks unter Linux bearbeiten
 - **Drag & Drop, Strg+V, mehrere Dateien**: Bilder ins Fenster ziehen oder einfügen; mehrere Bilder werden je ein SVG in einem Ordner deiner Wahl
 - **Text/Glyph → SVG**: Buchstaben, Symbole und Nerd-Font-Glyphen, per Zeichen, Code oder Namenssuche
 - **Layout-Editor**: beide Tastenlisten (Primary und Media) bearbeiten, Tasten umsortieren, hinzufügen, ändern oder löschen. Kommentare und alle übrigen Einstellungen der `config.toml` bleiben erhalten
+- **Galerie**: alle installierten Icons ansehen, suchen, nach benutzt/unbenutzt filtern, umbenennen (das Layout zieht mit), exportieren oder löschen
 - **Ein-Klick-Installation**: schreibt das SVG nach `/etc/tiny-dfr` und startet tiny-dfr neu
 - **Backups**: bei jedem Schreiben entsteht ein Backup, jedes lässt sich im Menü wiederherstellen
 - Ausgabegröße 24–128 px, Live-Vorschau in Touch-Bar-Größe
@@ -73,7 +74,7 @@ Deinstallation: `sudo dnf remove dfr-creator` (Paket) oder `./uninstall.sh` (Que
 
 ## Sicherheit
 
-Der Helper akzeptiert nur Dateinamen der Form `[A-Za-z0-9_-]+.svg` und `config.toml`, legt vor dem Überschreiben ein Backup in `/etc/tiny-dfr/backup` an und läuft nur nach Passwortabfrage.
+Der Helper akzeptiert nur Dateinamen der Form `[A-Za-z0-9_-]+.svg` (beim Umbenennen, Löschen und Wiederherstellen auch `.png`) und `config.toml`, legt vor dem Überschreiben, Umbenennen oder Löschen ein Backup in `/etc/tiny-dfr/backup` an und läuft nur nach Passwortabfrage.
 
 ## Autor
 
