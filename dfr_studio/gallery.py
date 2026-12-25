@@ -53,17 +53,12 @@ def load_layers():
     return text, layers
 
 
-def _uses(entry, name):
-    # Mit Theme sucht tiny-dfr im Icon-Theme, nicht in /etc/tiny-dfr
-    return entry.get("Icon") == name and "Theme" not in entry
-
-
 def users(layers, name):
     """Tasten, die das Icon nutzen, nummeriert wie im Layout-Editor."""
     out = []
     for layer, label, _icon in layout.LAYERS:
         for i, e in enumerate(layers[layer], 1):
-            if _uses(e, name):
+            if layout.uses_icon(e, name):
                 act = e.get("Action", "")
                 act = "+".join(act) if isinstance(act, list) else str(act)
                 out.append(tr("{}, Taste {} ({})").format(tr(label), i, act))
@@ -76,12 +71,10 @@ def replace_icon(name, field, value):
     _text, layers = load_layers()
     changed = False
     for layer, keys in layers.items():
-        if not any(_uses(e, name) for e in keys):
+        if not any(layout.uses_icon(e, name) for e in keys):
             continue
         changed = True
-        current[layer] = [
-            {(field if k == "Icon" else k): (value if k == "Icon" else v) for k, v in e.items()}
-            if _uses(e, name) else e for e in keys]
+        current[layer] = layout.swap_icon(keys, name, field, value)
     return layout.render(text, current) if changed else None
 
 
@@ -331,6 +324,8 @@ class Gallery:
             return self.win.notify(tr("Fehler: ") + str(e)[:160])
         r = call_helper(args, config)
         if r.returncode == 0:
+            if field:
+                self.win.layout.icon_replaced(name, field, value)
             self.win.notify(done)
         elif r.returncode == 3:
             self.win.notify(tr("config.toml ungültig – nichts geändert: ") + r.stderr.strip()[:160])

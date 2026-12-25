@@ -10,6 +10,7 @@ Icons erstellen und das Layout der Touch Bar auf MacBooks unter Linux bearbeiten
 - **Drag & Drop, Strg+V, mehrere Dateien**: Bilder ins Fenster ziehen oder einfügen; mehrere Bilder werden je ein SVG in einem Ordner deiner Wahl
 - **Text/Glyph → SVG**: Buchstaben, Symbole und Nerd-Font-Glyphen, per Zeichen, Code oder Namenssuche
 - **Layout-Editor**: beide Tastenlisten (Primary und Media) bearbeiten, Tasten umsortieren, hinzufügen, ändern oder löschen. Kommentare und alle übrigen Einstellungen der `config.toml` bleiben erhalten
+- **Testmodus**: ein Layout 10 Sekunden auf der echten Touch Bar ausprobieren. Ohne „Behalten“ kommt das alte von selbst zurück
 - **Galerie**: alle installierten Icons ansehen, suchen, nach benutzt/unbenutzt filtern, umbenennen (das Layout zieht mit), exportieren oder löschen
 - **Ein-Klick-Installation**: schreibt das SVG nach `/etc/tiny-dfr` und startet tiny-dfr neu
 - **Backups**: bei jedem Schreiben entsteht ein Backup, jedes lässt sich im Menü wiederherstellen
@@ -64,12 +65,13 @@ Deinstallation: `sudo dnf remove dfr-creator` (Paket) oder `./uninstall.sh` (Que
 
 1. **Bild → SVG** oder **Text/Glyph → SVG** wählen, Größe einstellen, Vorschau prüfen.
 2. Icon-Namen eingeben und **Speichern unter…** oder **In /etc/tiny-dfr installieren** klicken.
-3. Im **Layout-Editor** (Menü) das Icon einer Taste zuweisen, dann **Speichern & installieren**.
+3. Im Reiter **Layout** das Icon einer Taste zuweisen, bei Bedarf mit **10 s testen** ausprobieren, dann **Speichern & installieren**.
 4. Mit **tiny-dfr neu starten** übernehmen.
 
 ## Fehlerbehebung
 
 - **Touch Bar defekt oder leer nach einer Änderung:** Menü → *Backups wiederherstellen…* und das letzte funktionierende wählen. Ein Backup wird nur wiederhergestellt, wenn seine `config.toml` gültig ist.
+- **Touch Bar nach einem Test nicht in Ordnung:** `sudo /usr/libexec/dfr-studio-helper test-revert` (bei Installation aus dem Quellcode `/usr/local/libexec/…`) oder den Mac neu starten. Der Test ändert `/etc/tiny-dfr` erst nach „Behalten“.
 - **Backups liegen in** `/etc/tiny-dfr/backup`.
 
 ## Sicherheit
